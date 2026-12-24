@@ -6,6 +6,11 @@ import { evictSurfaces } from './surfaces';
 
 const LOAD: Record<string, () => Promise<(e: Engine) => Promise<Arena>>> = {
   summit: () => import('../arenas/summit').then((m) => m.summit),
+  palace: () => import('../arenas/palace').then((m) => m.palace),
+  forbidden: () => import('../arenas/forbidden').then((m) => m.forbidden),
+  frozen: () => import('../arenas/frozen').then((m) => m.frozen),
+  colosseum: () => import('../arenas/colosseum').then((m) => m.colosseum),
+  battlefield: () => import('../arenas/battlefield').then((m) => m.battlefield),
 };
 /** Loads one arena at a time and releases the last one completely. */
 export class Stage {
