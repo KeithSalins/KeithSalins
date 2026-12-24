@@ -66,7 +66,7 @@ The modern politicians are invented caricatures with parody names. Names, bios a
 | Folder | Job |
 | --- | --- |
 | `src/combat` | Fixed 60 Hz simulation. No rendering, no DOM, runs in Node |
-| `src/anim` | Authored poses and clips, IK solver shared by the simulation and the renderer |
+| `src/anim` | Authored poses, move clips and per-fighter signatures, IK solver shared by the simulation and the renderer |
 | `src/ai` | CPU opponents. They see the screen through a delay and never read input |
 | `src/data` | Fighters, normals and special move templates |
 | `src/render`, `src/fx`, `src/scene` | Engine, materials, reflections, particles, camera |

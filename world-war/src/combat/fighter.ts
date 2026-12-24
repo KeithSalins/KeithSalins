@@ -248,7 +248,7 @@ export class Fighter {
       case 'tech': this.clip('hitBody', 0.5 + (this.t / this.dur) * 2.5); break;
       case 'dizzy': this.clip('dizzy', (this.t / 34) * 1.0); break;
       case 'win': case 'intro': if (this.cineClip) this.clip(this.cineClip, Math.min(3, this.t / 26)); else { T.set(P.stand); breath(1); } if (this.cineClip) breath(0.7); break;
-      case 'lose': this.clip('defeat', Math.min(3, this.t / 30)); breath(0.8); break;
+      case 'lose': this.clip(this.def.lose, Math.min(3, this.t / 30)); breath(0.8); break;
       case 'cine': this.clip(this.cineClip || 'dizzy', this.cinePhase, 12); planted = this.y < 0.02 && this.cineClip !== 'floor' && this.cineClip !== 'airhit'; break;
     }
     if (this.blT < this.blN) { this.blT++; const k = smooth(this.blT / this.blN), s = this.snap; for (let i = 0; i < N_CH; i++) this.pose[i] = lerp(s[i], T[i], k); for (const i of WRAP) { let d = (T[i] - s[i]) % 360; if (d > 180) d -= 360; else if (d < -180) d += 360; this.pose[i] = T[i] - d * (1 - k); } }

@@ -1,6 +1,7 @@
 import { CH, N_CH, Pose, PoseSpec, writeSpec } from './rigpose';
 import { BASE } from './stance';
 import { clamp, clamp01 } from '../core/math';
+import { SIGNATURE } from './signature';
 
 /**
  * Clip keys sit on phases, not frames: 0 = first frame, 1 = first active frame, 2 = end of active, 3 = back to neutral.
@@ -86,9 +87,6 @@ export const CLIPS: Record<string, Clip> = {
   dizzy: { loop: true, keys: [[0, { p: [0.02, -0.12, 0.02], pr: [56, 4, 6], c: [4, 14, 6], h: [20, 20, 16], hl: 0.1, L: [0.26, 0.98, -0.06], R: [0.02, 0.94, 0.24], Lf: 0.3, Rf: 0.3 }], [0.75, { p: [-0.05, -0.15, 0.0], pr: [50, -4, 0], c: [0, 4, 0], h: [0, -14, 0], hl: 0.1, L: [0.22, 0.98, -0.1], R: [-0.02, 0.92, 0.28], Lf: 0.3, Rf: 0.3 }], [1.5, { p: [0.0, -0.13, -0.03], pr: [44, 2, -6], c: [-4, 12, -6], h: [-20, 18, -16], hl: 0.1, L: [0.28, 1.0, -0.12], R: [0.04, 0.94, 0.22], Lf: 0.3, Rf: 0.3 }], [2.25, { p: [0.05, -0.15, 0], pr: [50, 10, 0], c: [0, 20, 0], h: [0, 26, 0], hl: 0.1, L: [0.30, 0.98, -0.06], R: [0.08, 0.92, 0.24], Lf: 0.3, Rf: 0.3 }], [3, { p: [0.02, -0.12, 0.02], pr: [56, 4, 6], c: [4, 14, 6], h: [20, 20, 16], hl: 0.1, L: [0.26, 0.98, -0.06], R: [0.02, 0.94, 0.24], Lf: 0.3, Rf: 0.3 }]] },
   grabbed: { keys: [[0, { p: [-0.04, -0.06, 0], pr: [40, 4, 0], c: [0, 8, 0], L: [0.30, 1.32, -0.12], R: [0.26, 1.30, 0.20], h: [0, -14, 0], Lf: 0.5, Rf: 0.5, lp: -20, rp: -24 }], [3, { p: [-0.04, -0.05, 0], pr: [44, 0, 4], c: [0, 4, 4], L: [0.32, 1.34, -0.12], R: [0.28, 1.32, 0.2], h: [0, -18, 4], Lf: 0.5, Rf: 0.5, lp: -24, rp: -28 }]] },
   // ---------------------------------------------------------------- expressive
-  victory1: { keys: [[0, S], [1, { p: [0, -0.02, 0], pr: [70, -4, 0], c: [10, -8, 0], h: [30, -8, 0], R: [-0.10, 2.02, 0.30], Re: 30, L: [0.22, 1.06, 0.12], Le: 60, lf: [0.18, 0, -0.08], rf: [-0.18, 0, 0.08], rp: 0 }, 'over'], [3, { p: [0, -0.02, 0], pr: [70, -4, 0], c: [10, -9, 0], h: [30, -10, 0], R: [-0.10, 2.04, 0.30], Re: 30, L: [0.22, 1.06, 0.12], Le: 60, lf: [0.18, 0, -0.08], rf: [-0.18, 0, 0.08], rp: 0 }]] },
-  victory2: { keys: [[0, S], [1, { p: [0, 0, 0], pr: [80, -4, 0], c: [4, -6, 0], h: [26, 4, 0], L: [0.10, 1.30, 0.40], R: [-0.04, 1.24, 0.40], Le: 70, Re: 70, Lr: 60, Rr: 60, lf: [0.17, 0, -0.06], ly: 40, rf: [-0.17, 0, 0.06], rp: 0 }, 'io'], [3, { p: [0, 0, 0], pr: [80, -5, 0], c: [4, -7, 0], h: [26, 2, 0], L: [0.10, 1.31, 0.40], R: [-0.04, 1.25, 0.40], Le: 70, Re: 70, Lr: 60, Rr: 60, lf: [0.17, 0, -0.06], ly: 40, rf: [-0.17, 0, 0.06], rp: 0 }]] },
-  victory3: { keys: [[0, S], [1, { p: [0, -0.02, 0], pr: [70, -8, 0], c: [4, -14, 0], h: [20, -16, 0], L: [0.46, 1.72, -0.24], R: [-0.40, 1.72, 0.36], Lf: 0, Rf: 0, lf: [0.24, 0, -0.08], ly: 30, rf: [-0.24, 0, 0.1], rp: 0 }, 'over'], [3, { p: [0, -0.02, 0], pr: [70, -9, 0], c: [4, -15, 0], h: [20, -18, 0], L: [0.48, 1.74, -0.24], R: [-0.42, 1.74, 0.36], Lf: 0, Rf: 0, lf: [0.24, 0, -0.08], ly: 30, rf: [-0.24, 0, 0.1], rp: 0 }]] },
   defeat: { keys: [[0, S], [1, { p: [0, -0.52, 0], pr: [54, 14, 0], c: [4, 20, 0], h: [0, 34, 0], hl: 0.2, L: [0.36, 0.66, -0.10], R: [0.12, 0.60, 0.28], Lf: 0.3, Rf: 0.3, lf: [0.30, 0, -0.1], rf: [-0.36, 0, 0.12], rp: -60 }, 'io'], [3, { p: [0, -0.54, 0], pr: [54, 16, 0], c: [4, 24, 0], h: [0, 38, 0], hl: 0.2, L: [0.36, 0.62, -0.10], R: [0.12, 0.56, 0.28], Lf: 0.3, Rf: 0.3, lf: [0.30, 0, -0.1], rf: [-0.36, 0, 0.12], rp: -60 }]] },
 };
 
@@ -103,7 +101,7 @@ const compiled = new Map<string, Compiled>();
 export function compile(name: string, stanceId: string, stance: PoseSpec): Compiled {
   const k = name + '@' + stanceId; let c = compiled.get(k);
   if (!c) {
-    const src = CLIPS[name]; if (!src) throw new Error('missing clip ' + name);
+    const src = CLIPS[name] ?? SIGNATURE[name]; if (!src) throw new Error('missing clip ' + name);
     c = { t: [], v: [], e: [], loop: !!src.loop, lead: src.lead ?? 1 };
     for (const [t, spec, e] of src.keys) { const p = new Float32Array(N_CH); writeSpec(p, BASE); writeSpec(p, stance); writeSpec(p, spec); c.t.push(t); c.v.push(p); c.e.push(e ?? 'io'); }
     compiled.set(k, c);

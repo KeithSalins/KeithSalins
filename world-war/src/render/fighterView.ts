@@ -44,6 +44,8 @@ export function evictFighters(keep: string[]) {
   }
 }
 
+/** Largest bend per cloth joint, radians. */
+const LIMIT: Record<string, number> = { cape: 0.36, skirt: 0.30, hem: 0.24, tie: 0.62 };
 const DETAIL: Record<string, [DetailKind, number, number]> = { // kind, repeats per UV unit (metres), strength
   wool: ['wool', 14, 0.7], cotton: ['cotton', 12, 0.6], silk: ['silk', 6, 0.5], leather: ['leather', 9, 0.8], metal: ['metal', 5, 0.45], fur: ['fur', 9, 1.6], rubber: ['skin', 10, 0.3], glow: ['silk', 2, 0], skin: ['skin', 20, 0.4], glass: ['silk', 1, 0],
 };
@@ -189,7 +191,7 @@ export class FighterView {
     let base = this.wp[c.c.bones[0]].copy(this.rest[c.c.bones[0]]).applyQuaternion(this.wq[c.root]).add(this.wp[c.root]); const pq = _q.copy(this.wq[c.root]);
     const t = performance.now() * 0.001, W = this.wp; if (c.c.kind === 'tie') wind *= 0.35;
     for (let i = 0; i < c.pos.length; i++) {
-      const p = c.pos[i], pr = c.prev[i], vx = (p.x - pr.x) * 0.972, vy = (p.y - pr.y) * 0.972, vz = (p.z - pr.z) * 0.972; pr.copy(p);
+      const p = c.pos[i], pr = c.prev[i], vx = (p.x - pr.x) * 0.962, vy = (p.y - pr.y) * 0.962, vz = (p.z - pr.z) * 0.962; pr.copy(p);
       p.x += vx + wind * h * h * (3 + 2 * Math.sin(t * 2.1 + p.y * 3)); p.y += vy - 9.8 * h * h; p.z += vz + wind * h * h * Math.sin(t * 1.3 + i) * 1.5;
       const goal = _a.copy(c.rest[i]).applyQuaternion(pq).add(base); const st = c.c.kind === 'tie' ? 0.16 / (1 + i * 0.25) : c.c.stiff * (c.c.stiff > 0.4 ? 0.22 : 0.10) / (1 + i * 0.35); p.lerp(goal, st);
       if (c.c.kind !== 'tie' && c.c.kind !== 'hem') { // keep capes and skirts off the legs and back
@@ -198,7 +200,9 @@ export class FighterView {
       } else if (c.c.kind === 'hem') for (const s of ['L', 'R']) this.push(p, W[`${s}_Thigh`], W[`${s}_Calf`], 0.105 * this.metrics.bulk);
       else this.push(p, W.Pelvis, W.Spine2, c.rad[i]);
       if (p.y < 0.02) p.y = 0.02;
-      const d = _b.copy(p).sub(base); p.copy(base).add(d.multiplyScalar(c.len[i] / (d.length() || 1)));
+      const d = _b.copy(p).sub(base).normalize(); const g = _a.copy(c.rest[i]).applyQuaternion(pq).normalize(), cos = d.dot(g), lim = LIMIT[c.c.kind] ?? 0.42; // heavy cloth bends only so far per joint, so nothing ever flies like paper
+      if (cos < Math.cos(lim)) { d.addScaledVector(g, -cos); if (d.lengthSq() < 1e-8) d.set(0, 0, 1); d.normalize().multiplyScalar(Math.sin(lim)).addScaledVector(g, Math.cos(lim)); }
+      p.copy(base).addScaledVector(d, c.len[i]); if (i === 0 || c.c.kind !== 'tie') { const vx2 = p.x - pr.x, vy2 = p.y - pr.y, vz2 = p.z - pr.z, sp = Math.hypot(vx2, vy2, vz2), mx = 9 * h; if (sp > mx) { const k = 1 - mx / sp; pr.x += vx2 * k; pr.y += vy2 * k; pr.z += vz2 * k; } }
       _q2.setFromUnitVectors(_a.copy(c.rest[i]).applyQuaternion(pq).normalize(), _b.copy(p).sub(base).normalize()); pq.premultiply(_q2); base = p;
     }
   }

@@ -27,11 +27,11 @@ export class Showcase {
   }
   private paint(m: Model, pal: number, locked: boolean) { const c = palette(m.def, pal), u = m.v.u; u.uZoneA.value.setRGB(...c[0]); u.uZoneB.value.setRGB(...c[1]); u.uZoneC.value.setRGB(...c[2]); u.uSil.value = locked ? 1 : 0; }
   /** Signature pose for a moment, then back to stance. `hold` 0 keeps it. */
-  pose(slot: number, clip: string, hold = 110) { const m = this.slots[slot]; if (!m) return; m.pose = clip; m.poseT = hold; m.f.cineClip = clip; m.f.set(clip === 'defeat' ? 'lose' : 'win', 0, 12); }
+  pose(slot: number, clip: string, hold = 110) { const m = this.slots[slot]; if (!m) return; m.pose = clip; m.poseT = hold; m.f.cineClip = clip; m.f.set(clip === m.def.lose ? 'lose' : 'win', 0, 12); }
   private tick(m: Model) { const f = m.f; f.t++; if (m.pose && m.poseT > 0 && f.t > m.poseT) { m.pose = ''; f.set('idle', 0, 20); } f.animate(); }
   private apply(m: Model, s: Spot, dt: number) {
     const f = m.f, j = solve(f.pose, m.v.metrics), y = m.out ? 0 : 0; m.v.apply(j, f.pose, 0, y, 0, s.face); m.v.group.position.set(s.x, 0, s.z ?? 0); m.v.group.rotation.y = (s.yaw ?? 0) + (this.spots.length === 1 ? this.spin : 0);
-    m.v.expr = m.pose ? (m.pose === 'defeat' ? { pain: 0.4, blink: 0.3 } : { smile: 0.55, smirk: 0.3 }) : { smirk: 0.3, angry: 0.15 }; void dt;
+    m.v.expr = m.pose ? (m.pose === m.def.lose ? { pain: 0.4, blink: 0.3 } : { smile: 0.55, smirk: 0.3 }) : { smirk: 0.3, angry: 0.15 }; void dt;
   }
   update(dt: number) {
     if (!this.active) return; this.t += dt; this.acc = Math.min(0.1, this.acc + dt); let n = 0; while (this.acc >= 1 / 60) { this.acc -= 1 / 60; n++; } const E = this.eng, ar = this.stage.arena;

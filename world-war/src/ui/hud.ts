@@ -31,7 +31,7 @@ export class Hud {
     }
   }
   wins(w: World) { this.s.forEach((s, i) => [...s.pips.children].forEach((p, k) => on(p, 'w', k < w.wins[i]))); }
-  note(i: number, t: string, col = '') { const n = this.s[i].note; n.textContent = t; n.style.color = col; bump(n, 'go'); }
+  note(i: number, t: string, col = '') { const n = this.s[i].note; n.textContent = t; n.style.color = col && `color-mix(in srgb, ${col} 45%, #fff3d2)`; bump(n, 'go'); }
   update(w: World, dt: number) {
     w.f.forEach((f, i) => {
       const s = this.s[i], v = Math.max(0, f.hp / HP_MAX); if (v !== s.v) { if (v > s.l) s.l = v; s.v = v; css(s.now, 'transform', `scaleX(${v})`); on(s.hp, 'low', v < 0.25 && v > 0); } if (s.hold > 0) s.hold -= dt; else if (s.l > v) { s.l = Math.max(v, damp(s.l, v - 0.02, 4.5, dt)); css(s.lag, 'transform', `scaleX(${s.l})`); } if (s.l === v) css(s.lag, 'transform', `scaleX(${v})`);
