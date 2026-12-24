@@ -2,7 +2,7 @@
 import sys, time, subprocess
 from charlib import *
 from hairlib import hair, beard_cards, strand_atlas, Scalp
-from paint import paint_head, paint_body, default_beard
+from paint import paint_head, paint_body, default_beard, match_neck
 F = {}
 def fighter(fn): F[fn.__name__] = fn; return fn
 
@@ -44,7 +44,22 @@ def long_tie(ch, mat, length=.62, w0=.026, w1=.046, y0=None, n=5):
     for i in range(14):
         for j in range(6): a, b = i * 6 + j, i * 6 + (j + 1) % 6; FF += [[a, a + 6, b], [b, a + 6, b + 6]]
     V = np.array(V); W = ch.chain_w(V, ids, 'Spine2'); ch.add(V, FF, mat, W=W, uv=np.stack([V[:, 0], V[:, 1]], 1))
-    k, kf = sphere([0, y + .012, pts[0][2] + .006], [.026, .024, .016], 12, 8); ch.add(k, kf, mat, 'Spine2')
+    knot(ch, mat, [0, y + .012, pts[0][2] + .002])
+def knot(ch, mat, c, w=.027, h=.024):
+    rows = [(1.06, 1, .55), (1.0, .72, .95), (.80, -.2, 1.0), (.62, -.95, .7)]; V, FF = [], []; n = 9
+    for wx, yy, zz in rows:
+        for i in range(n): t = i / (n - 1) * 2 - 1; V.append([t * w * wx, yy * h, .013 * zz * (1 - abs(t) ** 3) + .001])
+    for r in range(3):
+        for i in range(n - 1): a = r * n + i; FF += [[a, a + n, a + 1], [a + 1, a + n, a + n + 1]]
+    ch.add(np.array(V) + c, FF, mat, 'Spine2')
+def bow(ch, mat, y=None, w=.062, h=.026):
+    y = y or ch.bpos[ch.bi['Neck']][1] - .03; z = front_z(ch, 0, y) + .012; V, FF = [], []; n, m = 17, 7
+    for i in range(n):
+        t = i / (n - 1) * 2 - 1; hh = h * (.38 + .62 * abs(t) ** .6)
+        for j in range(m): q = j / (m - 1) * 2 - 1; V.append([t * w, y + q * hh + .002 * np.sin(t * 9), z + .011 * (1 - q * q) * (.6 + .4 * np.sin(abs(t) * 3)) - .012 * abs(t)])
+    for i in range(n - 1):
+        for j in range(m - 1): a = i * m + j; FF += [[a, a + m, a + 1], [a + 1, a + m, a + m + 1]]
+    ch.add(np.array(V), FF, mat, 'Spine2'); v, f = sphere([0, y, z + .008], [.013, .017, .010], 12, 8); ch.add(v, f, mat, 'Spine2')
 def pin(ch, x, y, mat='metal|#d9a441|.25|1', r=.011):
     z = front_z(ch, x, y); v, f = sphere([x, y, z + .002], [r, r, .004], 14, 6); ch.add(v, f, mat, 'Spine2')
 def cape(ch, mat, lining=None, y1=.28, half=100, chains=5, bones=4, w=1.35, off=.03, stiff=.18, clasp='metal|#d9a441|.28|1', yt=None):
@@ -72,7 +87,7 @@ def material(m):
     return {'name': m, 'pbrMetallicRoughness': {'baseColorFactor': [round(x, 5) for x in c] + [1], 'roughnessFactor': float(a[2]) if len(a) > 2 else .7, 'metallicFactor': float(a[3]) if len(a) > 3 else 0},
             'extras': {'detail': d, **({'zone': a[4]} if len(a) > 4 and a[4] else {}), **({'glow': float(a[5])} if len(a) > 5 else {})}}
 def export(ch, fid, out, info):
-    t0 = time.time(); base = [ch.parts[k] for k in ch.parts]; groups = {}
+    match_neck(ch); t0 = time.time(); base = [ch.parts[k] for k in ch.parts]; groups = {}
     for p in ch.extra:
         p.W = np.hstack([p.W, np.zeros((len(p.v), len(ch.bones) - p.W.shape[1]))]) if p.W.shape[1] < len(ch.bones) else p.W
         m = p.mat if not p.mat.startswith('hair') or '|' in p.mat else f"{p.mat}|{p.extras['color']}|.42|0"; groups.setdefault(m, []).append(p)
@@ -111,3 +126,42 @@ def az_line(front, side, back, temple=None):
     """Hairline elevation as a function of azimuth, in degrees."""
     xs = np.radians([0, 38, 62, 95, 130, 180]); ys = np.radians([front, front if temple is None else temple, (front + side) / 2, side, back, back]); return lambda az: float(np.interp(abs(az), xs, ys))
 
+
+# ---------------------------------------------------------------------------- looks shared by several recipes
+def man(body, head=None, **k): ch = Char(body, head or body); ch.reshape(**prop(**k)); return ch
+def suited(ch, skin, tie='silk|#b8121e|.34|0|C', tl=.60, hemk=.45, shirt=None, over=None):
+    suit_hem(ch, hemk); paint_body(ch, suit(ch), skin, over=over)
+    if tie: long_tie(ch, tie, tl)
+def split(ch, skin, over=None, extra=None, **k): # A upper garment, B legs
+    z = {'A': lambda c: ~c['low'] & ~c['hand'], 'B': lambda c: c['low'] & ~c['foot'] & ~c['hand']}; z.update(extra or {}); paint_body(ch, z, skin, over=over, **k)
+def dark_shoes(k=.22):
+    def f(out, N, S, Z, c): m = blur((c['foot'] & c['cov']).astype(float), 1)[..., None]; return out * (1 - m) + out * k * m, N, S, Z
+    return f
+def shoulder_pads(ch, mat, r=(.095, .075, .10), dy=.028, layers=2, trim=None):
+    for s in 'LR':
+        c = ch.bpos[ch.bi[f'{s}_UpperArm']]; sg = 1 if s == 'L' else -1
+        for i in range(layers):
+            v, f = lathe([(1e-3, 1), (.45, .9), (.8, .58), (1.0, .06), (1.03, -.12), (.96, -.10)], 26); v = v * np.array(r) * (1 + i * .10); v = rot(v, (0, 0, 1), -sg * (34 + i * 24)); ch.add(v + c + [sg * (.012 + i * .034), dy - i * .046, 0], f, mat, f'{s}_UpperArm')
+            if trim: a = np.linspace(0, 2 * np.pi, 30); q = np.stack([np.sin(a) * 1.03, np.full(30, -.10), np.cos(a) * 1.03], 1) * np.array(r) * (1 + i * .10); q = rot(q, (0, 0, 1), -sg * (34 + i * 24)); v, f = tube(q + c + [sg * (.012 + i * .034), dy - i * .046, 0], .005, 6, False); ch.add(v, f, trim, f'{s}_UpperArm')
+def cuirass(ch, mat, off=.013, y0=None, trim=None, abs_=True):
+    y0 = y0 or ch.bpos[ch.bi['Spine']][1] - .02; ny = ch.bpos[ch.bi['Neck']][1]
+    m = lambda v, p: (torso_only(ch)(v, p)) & (v[:, 1] > y0) & (v[:, 1] < ny - .02) & (np.abs(v[:, 0]) < ch.bpos[ch.bi['L_UpperArm']][0] * .92)
+    q = ch.shell(m, off, mat, smooth=3); c = ch.torso(0)
+    if abs_:   # chase a muscle pattern into the plate
+        f = q.v[:, 2] > c[2]; x, y = q.v[:, 0], q.v[:, 1]; t = (y - y0) / (ny - y0); g = np.zeros(len(q.v)); g -= .0055 * np.exp(-(x / .008) ** 2) * (t < .8) * (t > .05)
+        for yy in (.22, .36, .50): g -= .005 * np.exp(-((t - yy) / .022) ** 2) * (np.abs(x) < .075)
+        for sg in (1, -1): g += .013 * np.exp(-(((x - sg * .075) / .062) ** 2 + ((t - .70) / .12) ** 2)); g += .004 * np.exp(-(((x - sg * .036) / .03) ** 2 + ((t % .14 - .07) / .05) ** 2)) * (t < .55)
+        q.v[:, 2] += g * f
+    if trim:
+        for yy in (y0 + .004,): belt_at(ch, yy, .014, trim, off=off + .006)
+def pteruges(ch, mat, stud, y=None, L=.26, n=18, off=.02):
+    """Hanging leather strips around the hips on a simulated ring."""
+    y = y or ch.bpos[ch.bi['Spine']][1] - .02; N = n * 3 + 1; a = np.radians(np.linspace(-180, 180, N)); r = ring(ch, y, N, off=off); r[-1] = r[0]; c = ch.torso(y); o = norm((r - c) * [1, 0, 1]); b = r + o * .055 - [0, L, 0]; ch.cloth('skirt', 'Pelvis', r, b, 7, mat, 8, 2, closed=True, stiff=.45, wave=.0, thick=.007, scallop=.0)
+    for i in range(n): k = i * 3 + 1; q = r[k] * .12 + b[k] * .88; j = int(i / n * 8) % 8; v, f = sphere(q + o[k] * .006, [.009, .009, .005], 10, 6); W = ch.nearest_w(v, 'body', 1) * 0; W[:, ch.bi[f'skirt{j}_1']] = 1; ch.add(v, f, stud, W=W)
+def skirt(ch, name, mat, y, y1, flare=.10, n=61, chains=8, bones=3, off=.012, stiff=.3, a0=-180, a1=180, wave=.012, rows=12, parent='Pelvis'):
+    r = ring(ch, y, n, a0, a1, off=off); 
+    if a1 - a0 >= 359: r[-1] = r[0]
+    c = ch.torso(y); o = norm((r - c) * [1, 0, 1]); b = r + o * flare; b[:, 1] = y1; ch.cloth(name, parent, r, b, rows, mat, chains, bones, closed=a1 - a0 >= 359, stiff=stiff, wave=wave); return r, b
+def hat_base(ch, dy=.0): L = ch.L; return np.array([0, L['skull'][1] + .045 + dy, L['skull'][2]]), float(max(L['ear'][0] - .012, .085))
+def tilt(v, c, x=-6, z=0): return rot(rot(v, (1, 0, 0), x, c), (0, 0, 1), z, c)
+def natural_hair(ch, col, info): info['hair'] = col; return info

@@ -14,6 +14,7 @@ def paint_head(ch, skin, tex=None, hair=None, res=1024, scalp='keep', beard=None
     hz = sstep(.028, .05, up + np.clip(-front - .03, 0, .1) * 1.1) + sstep(-.055, -.10, front) * sstep(-.075, -.05, up); hz = np.clip(hz, 0, 1) * skinuv   # where scalp hair may live
     sat = (C.max(-1) - C.min(-1)) / np.maximum(C.max(-1), .05); hm = hz * np.clip(sstep(.80, .55, ratio) + sstep(.30, .18, sat) * .9, 0, 1); hm = blur(hm, res / 700)
     out = C.copy(); tint = tgt / np.maximum(base, .05); sk = np.clip(C * tint, 0, 1); m = (skinuv & cov).astype(float)[..., None]; out = out * (1 - m) + sk * m
+    hk = (np.clip(blur(hz, 6), 0, 1) * (1 - hm))[..., None] * skinuv[..., None] * (scalp != 'keep'); out = out * (1 - hk) + tgt * np.clip(ratio, .62, .96)[..., None] * hk   # even out the pale scalp ring the source texture hides under hair
     if scalp == 'bald': out = out * (1 - hm[..., None]) + (tgt * (.93 + .1 * fbm(res, 10, 4))[..., None]) * hm[..., None]
     if hair is not None and scalp != 'bald':
         det = np.clip(L / max(L[hm > .6].mean() if (hm > .6).any() else .2, .03), .35, 1.8); hc = hexc(hair) * det[..., None]; out = out * (1 - hm[..., None]) + np.clip(hc, 0, 1) * hm[..., None]
@@ -38,21 +39,24 @@ def paint_head(ch, skin, tex=None, hair=None, res=1024, scalp='keep', beard=None
     if extra: out, N = extra(out, N, P, F, U, skinuv)
     n = (N * 2 - 1); n[..., :2] *= 1.25 * age; n = norm(n); N = n * .5 + .5; N[~cov] = [.5, .5, 1]
     rough = np.clip(.64 - S * .55 - lipm * .12 - gloss, .25, .8); rough = np.where(hm > .5, .6, rough); rough = np.where(eyeuv, .08, rough); fab = np.zeros((res, res)); metal = np.zeros((res, res))
-    ch.tex['head_color'] = U.dilate(np.clip(out, 0, 1), 8); ch.tex['head_normal'] = N; ch.tex['head_orm'] = np.stack([fab, rough, metal], -1); ch.hairmask = hm
+    ch.tex['head_color'] = U.dilate(np.clip(out, 0, 1), 8); ch.tex['head_normal'] = N; ch.tex['head_orm'] = np.stack([fab, rough, metal], -1); ch.hairmask = hm; ch.headU = U; ch.headskin = skinuv
 
 def load_cache(n): return np.load(f'{CACHE}/{n}.npz')
 def default_beard(P, F, up, front):
     m = F['MBottomLip']; ax = np.abs(P[..., 0]); line = np.interp(ax, [0, .03, .06, .08], [m[1] + .018, m[1] + .010, m[1] + .03, m[1] + .075]); k = sstep(.006, -.006, P[..., 1] - line) * sstep(m[1] - .085, m[1] - .06, P[..., 1]); lip = np.linalg.norm((P - (F['MUpperLip'] + m) / 2)[..., :2] / np.array([.026, .010]), axis=-1); return k * sstep(.9, 1.2, lip) * (P[..., 2] > F['LMasseter'][2] - .06)
 
-def paint_body(ch, zones, skin=None, res=1024, over=None, rough=None, nstr=1.3, half=0):
+def paint_body(ch, zones, skin=None, res=1024, over=None, rough=None, nstr=1.3, half=0, fill=0.):
     """zones: dict name in A/B/C -> mask fn(ctx). Zones become dyeable at runtime."""
     n = ch.body_srcs[half]; C = load_img(n, 'body_color', res); N = load_img(n, 'body_normal', res); S = lum(load_img(n, 'body_specular', res)); p = ch.parts['body']; multi = len(ch.body_srcs) > 1; fuv = p.uv; fm = np.ones(len(p.f), bool)
     if multi: fm = (p.uv[..., 0].mean(1) >= .5) == bool(half); fuv = p.uv * [2, 1] - [half, 0]
     q = Part(ch.src_bv, p.f[fm], fuv[fm], p.W, 'x'); U = UVMap(q, res); yy, xx = np.mgrid[0:res, 0:res] / res; bn = np.array(ch.bones, dtype=object)[U.bone]
     sat = (C.max(-1) - C.min(-1)) / np.maximum(C.max(-1), .04); L = lum(C)
     ctx = dict(P=U.pos, C=C, L=L, sat=sat, x=xx, y=yy, cov=U.cov, hand=np.char.find(U_str(bn), 'Finger') >= 0, foot=(np.char.find(U_str(bn), 'Foot') >= 0) | (np.char.find(U_str(bn), 'Toe') >= 0), warm=(C[..., 0] > C[..., 2] * 1.35) & (L > .3) & (sat > .22), ch=ch, res=res)
+    ctx['legs'] = (np.char.find(U_str(bn), 'Thigh') >= 0) | (np.char.find(U_str(bn), 'Calf') >= 0) | (np.char.find(U_str(bn), 'Pelvis') >= 0) & (U.pos[..., 1] < ch.src_bv[:, 1].max() * .62); ctx['low'] = U.pos[..., 1] < ch.src_bv[:, 1].max() * .60; ctx['arms'] = np.char.find(U_str(bn), 'arm') >= 0; ctx['arms'] |= np.char.find(U_str(bn), 'Arm') >= 0; ctx['bn'] = U_str(bn)
     ctx['hand'] |= (np.char.find(U_str(bn), 'Hand') >= 0) & ctx['warm']; ctx['skin'] = (zones.pop('skin')(ctx) if 'skin' in zones else ctx['hand']) & U.cov
     out = C.copy()
+    if fill: # patch stray dark texels inside skin from their surroundings
+        bad = ctx['skin'] & (L < fill); good = (ctx['skin'] & ~bad).astype(float); bad = blur(bad.astype(float), 1.5) > .15; g = np.where(bad, 0, good); w = blur(g, 14); f = blur(C * g[..., None], 14) / np.maximum(w, 1e-3)[..., None]; k = blur(bad.astype(float), 1.2)[..., None] * (w > .02)[..., None]; out = out * (1 - k) + f * k; C = out.copy(); L = lum(C)
     if skin is not None and ctx['skin'].any(): b = np.median(C[ctx['skin']], 0); k = blur(ctx['skin'].astype(float), 1)[..., None]; out = out * (1 - k) + np.clip(C * (hexc(skin) / b), 0, 1) * k
     Z = np.zeros((res, res, 3), np.float32)
     for i, z in enumerate('ABC'):
@@ -66,5 +70,14 @@ def paint_body(ch, zones, skin=None, res=1024, over=None, rough=None, nstr=1.3, 
     if rough: r = rough(r, ctx)
     T = {'body_color': U.dilate(np.clip(out, 0, 1), 8), 'body_normal': N, 'body_orm': np.stack([fab, np.clip(r, .1, 1), np.zeros((res, res))], -1), 'body_zone': U.dilate(Z, 4)}; ch.ctx = ctx
     ch.btex = getattr(ch, 'btex', {}); ch.btex[half] = T
+    if half == 0: ch.ctx0 = ctx
     if len(ch.btex) == len(ch.body_srcs): ch.tex.update({k: np.concatenate([ch.btex[i][k] for i in range(len(ch.body_srcs))], 1) for k in T})
 def U_str(a): return a.astype(str)
+
+def match_neck(ch):
+    """Pull head and body skin toward each other around the collar so the texture seam disappears."""
+    if 'body_color' not in ch.tex or 'skin' not in getattr(ch, 'ctx0', {}): return
+    H, B, U, c = ch.tex['head_color'], ch.tex['body_color'], ch.headU, ch.ctx0; n = len(ch.body_srcs); res = c['res']; hy, by = U.pos[..., 1], c['P'][..., 1]; ny = ch.nb0; sk = c['skin'] & (np.abs(c['P'][..., 0]) < .16)
+    hm, bm = ch.headskin & (hy < ny + .035) & (hy > ny - .05), sk & (by > ny - .05) & (by < ny + .04)
+    if hm.sum() < 200 or bm.sum() < 200: return
+    b0 = B[:, :res] if n > 1 else B; h, b = np.median(H[hm], 0), np.median(b0[bm], 0); mid = (h + b) / 2; kh = sstep(ny + .075, ny - .01, hy)[..., None] * ch.headskin[..., None]; kb = sstep(ny - .20, ny - .02, by)[..., None] * c['skin'][..., None]; H[:] = np.clip(H * (1 - kh + kh * mid / np.maximum(h, .03)), 0, 1); b0[:] = np.clip(b0 * (1 - kb + kb * mid / np.maximum(b, .03)), 0, 1)

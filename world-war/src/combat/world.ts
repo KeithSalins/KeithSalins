@@ -107,7 +107,7 @@ export class World {
     for (const f of this.f) f.x = clamp(f.x, -STAGE, STAGE);
     if (solid(a) && solid(b)) {
       const min = a.width + b.width, d = b.x - a.x, ov = min - Math.abs(d);
-      if (ov > 0) { const s = d === 0 ? (a.facing > 0 ? 1 : -1) : Math.sign(d), ea = Math.abs(a.x) >= STAGE - 0.01 && Math.sign(a.x) === -s, eb = Math.abs(b.x) >= STAGE - 0.01 && Math.sign(b.x) === s; const p = Math.min(ov, 0.11); a.x -= s * p * (ea ? 0 : eb ? 1 : 0.5); b.x += s * p * (eb ? 0 : ea ? 1 : 0.5); }
+      if (ov > 0) { const s = d === 0 ? (a.facing > 0 ? 1 : -1) : Math.sign(d), ea = Math.abs(a.x) >= STAGE - 0.01 && Math.sign(a.x) === -s, eb = Math.abs(b.x) >= STAGE - 0.01 && Math.sign(b.x) === s; const p = Math.min(ov, 0.16); a.x -= s * p * (ea ? 0 : eb ? 1 : 0.5); b.x += s * p * (eb ? 0 : ea ? 1 : 0.5); }
     }
     const d = b.x - a.x; if (Math.abs(d) > MAX_SEP) { const ex = (Math.abs(d) - MAX_SEP) * Math.sign(d); const wa = Math.abs(a.vx), wb = Math.abs(b.vx), t = wa + wb > 0.01 ? wa / (wa + wb) : 0.5; a.x += ex * t; b.x -= ex * (1 - t); }
     for (const f of this.f) f.x = clamp(f.x, -STAGE, STAGE);

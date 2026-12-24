@@ -61,7 +61,7 @@ class Char:
         s.parts['head'] = P.pick(h['kind'] == 1, 'head')
         if (h['kind'] == 2).any(): s.parts['opac'] = P.pick(h['kind'] == 2, 'opac')
         s.face = {n: p + off for n, p in zip(h['fbones'], h['fpos'])}
-        s.src_hv = s.parts['head'].v.copy(); s.src_bv = s.parts['body'].v.copy(); s.src_face = {k: v.copy() for k, v in s.face.items()}
+        s.src_hv = s.parts['head'].v.copy(); s.src_bv = s.parts['body'].v.copy(); s.nb0 = s.bpos[s.bi['Neck']][1]; s.src_face = {k: v.copy() for k, v in s.face.items()}
         s.sec = []; s.tex = {}; s.extra = []; s.zones = {}
         s.landmarks()
     @staticmethod

@@ -40,7 +40,7 @@ export async function summit(eng: Engine): Promise<Arena> {
   G.push({ p: [-34, 6, -150], s: [150, 46], c: '#ff8a40', i: 0.30 }, { p: [0, 4, Z + 9], s: [70, 12], c: '#ff9a50', i: 0.14, kind: 1 }); for (let i = 0; i < 5; i++) G.push({ p: [-10 + i * 5, 0.8, -12 - i], s: [16, 2.6], c: '#b08a86', i: 0.10, kind: 1 }); glows(k, G);
   weather(k, 'rain', 900, { c: [0, 0, -3], box: [18, 8, 12], col: '#ffd0a8', col2: '#a8b8e8', size: 0.02, speed: 9, wind: -1.2, lit: 0.55 });
   const floor = k.floor({ surface: 'marble', scale: 6, wet: 0.55, puddle: 0.55, reflect: 1, blur: 7, tint: 0xffffff, bump: 0.7 }, 170, 150, -58); floor.uRipple.value = 0.55;
-  const L = lights(k, { key: '#ffc08a', keyI: 3.3, keyDir: [-0.62, 0.78, 0.66], rim: '#ff8a4a', rimI: 3.6, rimDir: [-4, 3.2, -7], sky: '#7f8fc8', ground: '#6a4632', ambI: 0.85, fill: '#9fb4ff', fillI: 0.75 });
+  const L = lights(k, { key: '#ffdcb8', keyI: 3.1, keyDir: [-0.62, 0.78, 0.66], rim: '#ff8a4a', rimI: 3.6, rimDir: [-4, 3.2, -7], sky: '#7f8fc8', ground: '#5a4a48', ambI: 0.95, fill: '#c2d2ff', fillI: 0.95 });
   eng.scene.environment = env.texture; eng.scene.environmentIntensity = 0.55; eng.scene.fog = new THREE.FogExp2(0x9a5f4a, 0.0052);
   return finish(k, { id: 'summit', floor, key: L.key, wind: 5, rim: 0xffa060, ambience: 'rain', dust: 0, footstep: 'wet', pulse: (e) => { excite = Math.max(excite, e * 9); }, grade: { exposure: 1.02, contrast: 1.07, sat: 1.08, vignette: 0.36, bloom: 0.55, lift: new THREE.Vector3(0.004, 0.004, 0.012), gain: new THREE.Vector3(1.03, 1.0, 0.97) } });
 }

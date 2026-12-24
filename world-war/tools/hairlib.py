@@ -22,7 +22,7 @@ def strand_atlas(path, S=1024):
                 wd = max(1, int(round(w * ss * (1 - (q / 25) ** 3 * .75)))); d.line(pts[q:q + 2], fill=int(255 * br), width=wd + ss * 2); da.line(pts[q:q + 2], fill=255, width=wd)
         a = np.asarray(im.resize((W, S), Image.LANCZOS), np.float32) / 255; b = np.asarray(al.resize((W, S), Image.LANCZOS), np.float32) / 255
         t = np.linspace(0, 1, S)[:, None]; x1 = H + c * W; out[:, x1:x1 + W, :3] = np.maximum(a, .4)[..., None]; out[:, x1:x1 + W, 3] = np.clip(b * 1.25, 0, 1) * sstep(0, .02, t)
-    Image.fromarray((out * 255).astype(np.uint8), 'RGBA').save(path, quality=88)
+    Image.fromarray((out[:, :H, :3] * 255).astype(np.uint8), 'RGB').save(path.replace('hair.webp', 'hairvol.webp'), quality=88); out[:, H:, :3] = np.maximum(out[:, H:, :3], .55); Image.fromarray((out * 255).astype(np.uint8), 'RGBA').save(path, quality=88, exact=True)
 
 class Scalp:
     def __init__(s, ch):

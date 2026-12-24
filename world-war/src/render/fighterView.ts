@@ -13,7 +13,7 @@ export interface FighterAsset { gltf: any; tex: Record<string, THREE.Texture>; m
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
 export const ASSETS = `${import.meta.env?.BASE_URL ?? '/'}assets/`;
-let hairTex: THREE.Texture | null = null;
+let hairTex: THREE.Texture | null = null, hairVol: THREE.Texture | null = null;
 export async function loadTex(url: string, srgb = true): Promise<THREE.Texture> {
   const t = await texLoader.loadAsync(url);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; return t;
@@ -29,7 +29,7 @@ export function loadFighter(id: string): Promise<FighterAsset> {
       if (gltf.parser.json.materials.some((m: any) => m.name === 'opac')) names.push('opac');
       const tex: Record<string, THREE.Texture> = {};
       await Promise.all(names.map(async (n) => { const t = await loadTex(`${b}${n}.webp`, n.endsWith('color') || n === 'opac'); t.flipY = false; tex[n] = t; }));
-      if (!hairTex) { hairTex = await loadTex(`${ASSETS}fighters/hair.webp`); hairTex.flipY = false; hairTex.wrapS = hairTex.wrapT = THREE.RepeatWrapping; }
+      if (!hairTex) { hairTex = await loadTex(`${ASSETS}fighters/hair.webp`); hairTex.flipY = false; hairTex.wrapS = hairTex.wrapT = THREE.RepeatWrapping; hairVol = await loadTex(`${ASSETS}fighters/hairvol.webp`); hairVol.flipY = false; hairVol.wrapS = hairVol.wrapT = THREE.RepeatWrapping; hairVol.repeat.set(2, 1); }
       return { gltf, tex, meta: extras };
     })();
     p.catch(() => assetCache.delete(id));
@@ -90,7 +90,7 @@ export class FighterView {
         if (n === 'body') m = fighterMaterial(u, { kind: 'body', map: T.body_color, normalMap: T.body_normal, orm: T.body_orm, zones: T.body_zone, detail: 'wool', detailScale: 26, detailAmt: 0.55 });
         else if (n === 'head') { m = fighterMaterial(u, { kind: 'head', map: T.head_color, normalMap: T.head_normal, orm: T.head_orm }); this.head = o; }
         else if (n === 'opac') { m = fighterMaterial(u, { kind: 'opac', map: T.opac, roughness: 0.5 }); }
-        else if (n.startsWith('hair')) m = fighterMaterial(u, { kind: 'hair', map: hairTex, color: src.color.clone().multiplyScalar(1.5), roughness: 0.52, card: n.startsWith('hair_card') });
+        else if (n.startsWith('hair')) m = fighterMaterial(u, { kind: 'hair', map: n.startsWith('hair_card') ? hairTex : hairVol, color: src.color.clone().multiplyScalar(1.5), roughness: 0.52, card: n.startsWith('hair_card') });
         else {
           const d = DETAIL[ex.detail] ?? DETAIL.cotton;
           m = fighterMaterial(u, { kind: 'trim', color: src.color.clone(), roughness: src.roughness, metalness: src.metalness, detail: d[0], detailScale: d[1], detailAmt: d[2], zone: ex.zone, glow: ex.glow });
@@ -187,11 +187,11 @@ export class FighterView {
   }
   private stepChain(c: FighterView['chains'][0], h: number, wind: number) {
     let base = this.wp[c.c.bones[0]].copy(this.rest[c.c.bones[0]]).applyQuaternion(this.wq[c.root]).add(this.wp[c.root]); const pq = _q.copy(this.wq[c.root]);
-    const t = performance.now() * 0.001, W = this.wp;
+    const t = performance.now() * 0.001, W = this.wp; if (c.c.kind === 'tie') wind *= 0.35;
     for (let i = 0; i < c.pos.length; i++) {
       const p = c.pos[i], pr = c.prev[i], vx = (p.x - pr.x) * 0.972, vy = (p.y - pr.y) * 0.972, vz = (p.z - pr.z) * 0.972; pr.copy(p);
       p.x += vx + wind * h * h * (3 + 2 * Math.sin(t * 2.1 + p.y * 3)); p.y += vy - 9.8 * h * h; p.z += vz + wind * h * h * Math.sin(t * 1.3 + i) * 1.5;
-      const goal = _a.copy(c.rest[i]).applyQuaternion(pq).add(base); const st = c.c.stiff * (c.c.stiff > 0.4 ? 0.22 : 0.10) / (1 + i * 0.35); p.lerp(goal, st);
+      const goal = _a.copy(c.rest[i]).applyQuaternion(pq).add(base); const st = c.c.kind === 'tie' ? 0.16 / (1 + i * 0.25) : c.c.stiff * (c.c.stiff > 0.4 ? 0.22 : 0.10) / (1 + i * 0.35); p.lerp(goal, st);
       if (c.c.kind !== 'tie' && c.c.kind !== 'hem') { // keep capes and skirts off the legs and back
         for (const s of ['L', 'R']) this.push(p, W[`${s}_Thigh`], W[`${s}_Calf`], 0.115 * this.metrics.bulk); this.push(p, W.Pelvis, W.Spine2, 0.17 * this.metrics.bulk);
         for (const s of ['L', 'R']) this.push(p, W[`${s}_Calf`], W[`${s}_Foot`], 0.085);

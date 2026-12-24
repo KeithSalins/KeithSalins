@@ -302,6 +302,6 @@ export class Fighter {
       case 'body': return [{ a: W(j.pelvis), b: W(j.head), r: (r ?? 0.3) * b, part: 'limb' }];
     }
   }
-  get width() { return 0.27 * this.metrics.bulk; }
+  get width() { return 0.31 * this.metrics.bulk; }
 }
 export const _deg = DEG;

@@ -12,6 +12,21 @@ const key = new THREE.DirectionalLight(0xffe2c0, 2.3); key.position.set(-3, 5, 5
 const rim = new THREE.DirectionalLight(0x86b4ff, 2.6); rim.position.set(3, 4, -5); s.add(rim);
 const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: 0.6 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; s.add(g);
 const N = Math.max(ids.length, poses.length), gap = view === "face" ? 0.72 : +(q.get('gap') ?? 1.35), face = +(q.get('f') ?? 1), cam = new THREE.PerspectiveCamera(view === 'face' ? 16 : 22, innerWidth / innerHeight, 0.05, 60);
+if (q.get('grid')) { // one column per fighter: portrait, front, back three-quarter and fighting stance, each with its own camera
+  const cw = innerWidth / ids.length, rows = [0.40, 0.33, 0.27]; r.setScissorTest(true); let i = 0;
+  for (const id of ids) {
+    const a = await loadFighter(id), v = new FighterView(a); s.add(v.group); const x0 = i * cw, H = innerHeight; let top = 0;
+    rows.forEach((f, k) => {
+      const h = H * f, y = H - top - h; top += h; const shots: number[][] = k === 0 ? [[x0, cw, 25]] : k === 1 ? [[x0, cw / 2, 12], [x0 + cw / 2, cw / 2, 200]] : [[x0, cw, 0]];
+      if (k === 2) { v.group.position.set(0, 0, 0); v.group.rotation.set(0, 0, 0); const p = poseOf({}), j = solve(p, v.metrics); v.apply(j, p, 0, 0, 0, 1); v.teleport(); for (let n = 0; n < 60; n++) v.simulate(1 / 60, 0); }
+      for (const [x, w, deg] of shots) {
+        const c = new THREE.PerspectiveCamera(k === 0 ? 11 : 20, w / h, 0.05, 60), cy = k === 0 ? +(q.get('cy') ?? a.meta.height - 0.17) : 0.93, d = k === 0 ? 2.9 : Math.max(5.6, 1.75 / (w / h) / 0.352 * (k === 1 ? 0.62 : 0.8)), t = deg * Math.PI / 180;
+        c.position.set(Math.sin(t) * d, cy + 0.05, Math.cos(t) * d); c.lookAt(0, cy, 0); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.render(s, c);
+      }
+    }); s.remove(v.group); i++;
+  }
+  (window as any).__ready = true; throw new Error('done');
+}
 const vs: FighterView[] = [];
 for (let i = 0; i < N; i++) {
   const a = await loadFighter(ids[i % ids.length]), v = new FighterView(a); s.add(v.group); vs.push(v); const z = JSON.parse(q.get('zones') ?? 'null'); if (z) { v.u.uZoneA.value.set(z[0]); v.u.uZoneB.value.set(z[1]); v.u.uZoneC.value.set(z[2]); }
