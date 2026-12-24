@@ -34,6 +34,15 @@ class Scalp:
     @staticmethod
     def dir(az, el): return np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
 
+def auto_line(ch, side=8, back=-20, up=3, fmin=None):
+    """Hairline measured from the painted scalp hair so the sculpted volume grows exactly out of it."""
+    P, m = ch.headU.pos, ch.hairmask > .5; e = ch.src_face['LEye']; c = np.array([0, e[1] + .035, (e[2] - ch.L['eye'][2]) + ch.L['skull'][2]]); q = P[m] - c; q = q / np.linalg.norm(q, axis=1)[:, None]; az = np.degrees(np.abs(np.arctan2(q[:, 0], q[:, 2]))); el = np.degrees(np.arcsin(q[:, 1])); xs = np.arange(0, 181, 9.); ys = []
+    for x in xs:
+        s = el[(np.abs(az - x) < 7)]; lo = np.percentile(s, 6) if len(s) > 30 else 40; ys.append(max(lo + up, np.interp(x, [0, 50, 80, 110, 150, 180], [-90, 0 + side, side, side, back, back])))
+    ys = np.convolve(np.pad(ys, 1, 'edge'), [.25, .5, .25], 'valid')
+    if fmin is not None: ys = np.where(xs < 45, np.maximum(ys, fmin), ys)
+    xs, ys = np.radians(xs), np.radians(ys); return lambda az: float(np.interp(abs(az), xs, ys))
+
 def hair(ch, line, thick, flow='back', color='#222222', cards=260, length=.07, lift=.35, width=.016, wild=0., droop=.0, inset=.0, seed=1, cardskip=None, tipcolor=None, mat='hair', rim=90, curl=0.):
     """line(az)-> lowest elevation covered (radians); thick(az, el)-> metres of volume. az 0 = front, +pi/2 = model left."""
     sc = Scalp(ch); r = np.random.default_rng(seed); NA, NE = 72, 20; V = np.zeros((NE + 1, NA + 1, 3)); D = np.zeros_like(V); TH = np.zeros((NE + 1, NA + 1)); E = np.zeros((NE + 1, NA + 1))
@@ -41,7 +50,7 @@ def hair(ch, line, thick, flow='back', color='#222222', cards=260, length=.07, l
     for i, az in enumerate(azs):
         lo = line(az)
         for j in range(NE + 1):
-            k = j / NE; el = lo + (np.pi / 2 - lo) * k; d = Scalp.dir(az, el); edge = sstep(0, .14, k); t = thick(az, el) * (.12 + .88 * edge) + .0015 - (1 - edge) * .003 - inset; h = sc.hit(d); V[j, i] = h + d * t; D[j, i] = d; TH[j, i] = t; E[j, i] = el
+            k = j / NE; el = lo + (np.pi / 2 - lo) * k; d = Scalp.dir(az, el); edge = float(np.clip(k / .42, 0, 1)) ** .75; edge = edge * edge * (3 - 2 * edge) * .5 + edge * .5; t = thick(az, el) * edge + .0012 - (1 - edge) * .0035 - inset; h = sc.hit(d); V[j, i] = h + d * t; D[j, i] = d; TH[j, i] = t; E[j, i] = el
     top = V[NE].mean(0); V[NE] = top
     def fl(p, d):
         c = p - sc.c
@@ -69,10 +78,10 @@ def hair(ch, line, thick, flow='back', color='#222222', cards=260, length=.07, l
             az = r.uniform(-np.pi, np.pi); lo = line(az); u = r.random() ** .8 if q < cards else r.uniform(-.02, .05); el = lo + (np.pi / 2 - lo) * u
             if r.random() > np.cos(el) + .25: continue
             if cardskip and cardskip(az, el): continue
-            d = Scalp.dir(az, el); t = thick(az, el) * sstep(0, .14, u); p = sc.hit(d) + d * (t * .75 + (.001 if q < cards else -.002)); L = length * r.uniform(.65, 1.2) * (1 if not callable(length) else 1); card = r.integers(0, 4); w = width * r.uniform(.7, 1.3); dirv = norm(fl(p, d) + d * (lift * r.uniform(.3, 1.2)) + r.normal(0, .12 + wild, 3)); pts = [p]; ph = r.uniform(0, 6)
+            d = Scalp.dir(az, el); t = thick(az, el) * min(1, u / .42) ** .75 if u > 0 else 0; p = sc.hit(d) + d * (t + (.0005 if q < cards else -.002)); L = (length(az, el) if callable(length) else length) * r.uniform(.65, 1.2); card = r.integers(0, 4); w = width * r.uniform(.7, 1.3); dirv = norm(fl(p, d) + d * (lift * r.uniform(.3, 1.2)) + r.normal(0, .12 + wild, 3)); pts = [p]; ph = r.uniform(0, 6)
             for g in range(SEG):
                 c = pts[-1] - sc.c; dd = norm(c); dirv = norm(dirv + fl(pts[-1], dd) * (.22 if lift > .15 else .5) - np.array([0, 1, 0]) * droop * (g / SEG) + curl * np.array([np.sin(ph + g * 1.7), 0, np.cos(ph + g * 1.7)]))
-                nx = pts[-1] + dirv * L / SEG; h = sc.hit(norm(nx - sc.c)); mn = np.linalg.norm(h - sc.c) + t * .7 + .002; cur = np.linalg.norm(nx - sc.c)
+                nx = pts[-1] + dirv * L / SEG; h = sc.hit(norm(nx - sc.c)); mn = np.linalg.norm(h - sc.c) + t * .96 + .0025; cur = np.linalg.norm(nx - sc.c)
                 if cur < mn: nx = sc.c + (nx - sc.c) / cur * mn
                 pts.append(nx)
             pts = np.array(pts); T = norm(np.gradient(pts, axis=0)); O = norm(pts - sc.c); S = norm(np.cross(T, O)); wt = w * np.sin(np.linspace(.5, 2.9, SEG + 1)) ** .5
@@ -88,8 +97,8 @@ def beard_cards(ch, region, color, n=160, length=.03, width=.014, out=.5, down=1
     if w.sum() < 1e-3: raise ValueError('beard region empty')
     CV, CF, CU, CN = [], [], [], []; k = 0; SEG = 3
     for i in r.choice(len(w), n, p=w / w.sum()):
-        o = p.v[i] - nn[i] * .002 + r.normal(0, .0025, 3); T = norm(nn[i] * out + np.array([0, -down, .15]) + r.normal(0, .15, 3)); S = norm(np.cross(T, nn[i])); L = length * r.uniform(.6, 1.2) * (.5 + .5 * w[i]); wd = width * r.uniform(.7, 1.2); c = r.integers(0, 4)
-        pts = np.array([o + T * L * g / SEG + np.array([0, -.25, -.1]) * L * (g / SEG) ** 2 for g in range(SEG + 1)]); wt = wd * np.array([1, 1, .8, .4]); CV.append(np.stack([pts - S * wt[:, None] / 2, pts + S * wt[:, None] / 2], 1).reshape(-1, 3)); x0 = .5 + c * .125; vv = np.linspace(.9, .01, SEG + 1); CU.append(np.stack([np.stack([np.full(SEG + 1, x0 + .004), vv], 1), np.stack([np.full(SEG + 1, x0 + .121), vv], 1)], 1).reshape(-1, 2)); CN.append(np.repeat(nn[i][None], (SEG + 1) * 2, 0))
+        o = p.v[i] - nn[i] * .002 + r.normal(0, .0025, 3); T = norm(nn[i] * out * r.uniform(.4, 1.3) + np.array([0, -down, .15]) + r.normal(0, .15, 3)); S = norm(np.cross(T, nn[i])); L = length * r.uniform(.6, 1.2) * (.5 + .5 * w[i]); wd = width * r.uniform(.6, 1.2); c = r.integers(1, 4)
+        pts = np.array([o + T * L * g / SEG + np.array([0, -.25, -.1]) * L * (g / SEG) ** 2 for g in range(SEG + 1)]); wt = wd * np.array([.7, 1, .8, .3]); CV.append(np.stack([pts - S * wt[:, None] / 2, pts + S * wt[:, None] / 2], 1).reshape(-1, 3)); x0 = .5 + c * .125; vv = np.linspace(.995, .01, SEG + 1); CU.append(np.stack([np.stack([np.full(SEG + 1, x0 + .004), vv], 1), np.stack([np.full(SEG + 1, x0 + .121), vv], 1)], 1).reshape(-1, 2)); CN.append(np.repeat(nn[i][None], (SEG + 1) * 2, 0))
         for g in range(SEG): a = k + g * 2; CF += [[a, a + 1, a + 2], [a + 1, a + 3, a + 2]]
         k += (SEG + 1) * 2
     CF = np.array(CF); CU = np.concatenate(CU); ch.extra.append(Part(np.concatenate(CV), CF, CU[CF], ch.rigid(k, 'Head'), 'hair_card', nrm=np.concatenate(CN), extras=dict(color=color)))

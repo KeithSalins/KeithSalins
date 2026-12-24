@@ -46,6 +46,8 @@ class Char:
         full = lambda d: Part(d['v'], d['f'], d['uv'], d['W'], 'body', {k[2:]: d[k] for k in d.files if k.startswith('m_')}, d['eye'])
         P = full(d); s.parts = {}
         b = P.pick(d['kind'] == 0, 'body'); b.morphs = {}; s.body_srcs = [body]
+        if (d['kind'] == 3).any():   # separately textured headcloth joins the body on a double-width atlas
+            Q = P.pick(d['kind'] == 3, 'body'); Q.morphs = {}; s.body_srcs.append(body + ':keffiyeh'); b.uv = b.uv * [.5, 1]; Q.uv = Q.uv * [.5, 1] + [.5, 0]; b = Part(np.vstack([b.v, Q.v]), np.vstack([b.f, Q.f + len(b.v)]), np.vstack([b.uv, Q.uv]), np.vstack([b.W, Q.W]), 'body')
         if lower:   # graft trousers/boots of another avatar; both halves share one double-width atlas
             l = np.load(f'{CACHE}/{lower}.npz'); Q = full(l).pick(l['kind'] == 0, 'body'); Q.morphs = {}; wy = s.bpos[s.bi['Pelvis']][1] + cut; s.body_srcs.append(lower)
             hands = lambda p: p.W[:, [i for n, i in s.bi.items() if any(k in n for k in ('Hand', 'Finger', 'Forearm', 'UpperArm', 'Clavicle'))]].sum(1) > .3
@@ -193,14 +195,25 @@ class Char:
         elif uv.ndim == 2: uv = uv[f]
         p = Part(v, f, uv, W, mat, smooth=smooth, extras=ex); s.extra.append(p); return p
     def torso(s, y): return s.bpos[s.bi['Spine2']] * [0, 0, 1] + [0, y, 0]
+    def cut(s, part, fn): p = s.parts[part]; s.parts[part] = p.pick(~fn(p.v[p.f].mean(1)))
     # ---------------------------------------------------------------- garments grown from the body surface
-    def shell(s, mask, offset, mat, src='body', smooth=2, thick=.004, uvscale=1.0, jitter=0, tess=True, hide=True, **ex):
+    def shell(s, mask, offset, mat, src='body', smooth=2, thick=.004, uvscale=1.0, jitter=0, tess=True, hide=True, fine=False, **ex):
         """Duplicate a region of the body, push it out, relax it and close the hem. mask(v, W) -> bool per vertex."""
-        p = s.parts[src]; m = mask(p.v, p); fm = m[p.f].all(1)
+        p = s.parts[src] if src != 'both' else None
+        if src == 'both':   # some bodies borrow their upper chest from the head mesh
+            h = s.parts['head']; h = h.pick((np.abs(h.eye[h.f]).max(1) < .1) & (h.v[h.f][..., 1].max(1) < s.bpos[s.bi['Neck']][1] + .06)); b = s.parts['body']; p = Part(np.vstack([b.v, h.v]), np.vstack([b.f, h.f + len(b.v)]), np.vstack([b.uv, h.uv]), np.vstack([b.W, h.W]), 'body')
+        m = mask(p.v, p); field = None
+        if m.dtype != bool: field, m = m, m > 0; fm = (field[p.f] > -.05).any(1)
+        else: fm = m[p.f].all(1)
         if not fm.any(): raise ValueError(f'empty shell {mat}')
         q = p.pick(fm, mat); q.morphs = {}
+        if field is not None:
+            q.uv = q.uv * 0
+            for _ in range(2 if fine else 1): g = mask(q.v, q); q = s.tess(q.pick((g[q.f] > -.05).any(1)), .5)
+            q = clip(q, mask(q.v, q)); tess = False
+            if not len(q.f): raise ValueError(f'empty shell {mat}')
         # weld by position so seams do not open
-        key = np.round(q.v, 5); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
+        key = np.round(q.v, 4 if src == 'both' else 5); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
         q = Part(q.v[first], inv[q.f], q.uv, q.W[first], mat, extras=ex)
         q.f = q.f[(q.f[:, 0] != q.f[:, 1]) & (q.f[:, 1] != q.f[:, 2]) & (q.f[:, 0] != q.f[:, 2])] if len(q.f) else q.f
         q.uv = boxuv(q.v, q.f) * uvscale
@@ -217,7 +230,7 @@ class Char:
             nf = np.concatenate([np.stack([b, a, mp[a]], 1), np.stack([b, mp[a], mp[b]], 1)]); q.uv = np.concatenate([q.uv, boxuv(q.v, nf) * uvscale]); q.f = np.concatenate([q.f, nf])
         q.eye = np.zeros(len(q.v))
         if hide and src == 'body':
-            inner = np.zeros(len(p.v), bool); inner[np.unique(p.f[fm])] = True; rim = np.unique(p.f[~fm]); inner[rim] = False; p.hidden = getattr(p, 'hidden', np.zeros(len(p.f), bool)) | inner[p.f].all(1)
+            fi = fm if field is None else (field[p.f] > .012).all(1); inner = np.zeros(len(p.v), bool); inner[np.unique(p.f[fi])] = True; rim = np.unique(p.f[~fi]); inner[rim] = False; p.hidden = getattr(p, 'hidden', np.zeros(len(p.f), bool)) | inner[p.f].all(1)
         if jitter: q.v = q.v + rng.normal(0, jitter, q.v.shape)
         if tess: q = s.tess(q, .6); q.mat = mat; q.extras = ex
         s.extra.append(q); return q
@@ -296,6 +309,19 @@ class Char:
         return W
 
 # -------------------------------------------------------------------- mesh utils
+def clip(p, g):
+    """Cut a mesh along the zero line of a per-vertex field, keeping the positive side: gives garments clean hems."""
+    g = np.where(np.abs(g) < 1e-4, 1e-4, g); V, W, F, new = list(p.v), list(p.W), [], {}
+    def cut(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in new: t = g[a] / (g[a] - g[b]); new[k] = len(V); V.append(p.v[a] * (1 - t) + p.v[b] * t); W.append(p.W[a] * (1 - t) + p.W[b] * t)
+        return new[k]
+    for t in p.f:
+        n = [i for i in range(3) if g[t[i]] > 0]
+        if len(n) == 3: F.append(list(t))
+        elif len(n) == 1: a, b, c = t[n[0]], t[(n[0] + 1) % 3], t[(n[0] + 2) % 3]; F.append([a, cut(a, b), cut(a, c)])
+        elif len(n) == 2: o = [i for i in range(3) if g[t[i]] <= 0][0]; c, a, b = t[o], t[(o + 1) % 3], t[(o + 2) % 3]; x, y = cut(b, c), cut(a, c); F += [[a, b, x], [a, x, y]]
+    F = np.array(F, int).reshape(-1, 3); u, inv = np.unique(F, return_inverse=True); V, W = np.array(V)[u], np.array(W)[u]; F = inv.reshape(-1, 3); return Part(V, F, np.zeros((len(F), 3, 2)), W, p.mat)
 def boundary(f):
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); k = np.sort(e, 1); _, inv, c = np.unique(k, axis=0, return_inverse=True, return_counts=True)
     return e[c[inv.ravel()] == 1]
@@ -353,7 +379,7 @@ def rot(v, ax, deg, c=(0, 0, 0)):
 class UVMap:
     """Rasterises surface position, skin weights and coverage into UV space so textures can be painted in 3D."""
     def __init__(s, p, res, cls=None):
-        s.res = res; s.pos = np.zeros((res, res, 3), np.float32); s.nrm = np.zeros((res, res, 3), np.float32); s.cov = np.zeros((res, res), bool); s.bone = np.zeros((res, res), np.int16)
+        s.res = res; s.pos = np.zeros((res, res, 3), np.float32); s.nrm = np.zeros((res, res, 3), np.float32); s.cov = np.zeros((res, res), bool); s.bone = np.zeros((res, res), np.int16); G = getattr(p, 'groups', None); s.g = np.zeros((res, res, G.shape[1] if G is not None else 1), np.float32)
         U = p.uv % 1.0000001 * res; U[..., 1] = res - U[..., 1]; n = p.normals(); dom = p.W.argmax(1)
         for t in range(len(p.f)):
             a, b, c = U[t]; x0, y0 = np.floor(U[t].min(0)).astype(int) - 1; x1, y1 = np.ceil(U[t].max(0)).astype(int) + 1
@@ -366,6 +392,7 @@ class UVMap:
             if not m.any(): continue
             v = p.v[p.f[t]]; nn = n[p.f[t]]; yy, xx = np.nonzero(m); w = np.stack([w0[m], w1[m], w2[m]], 1)
             s.pos[yy + y0, xx + x0] = w @ v; s.nrm[yy + y0, xx + x0] = w @ nn; s.cov[yy + y0, xx + x0] = True; s.bone[yy + y0, xx + x0] = dom[p.f[t][0]]
+            if G is not None: s.g[yy + y0, xx + x0] = w @ G[p.f[t]]
     def dilate(s, img, it=6):
         img = img.copy(); cov = s.cov.copy()
         for _ in range(it):
@@ -375,6 +402,7 @@ class UVMap:
             g = (~cov) & (cnt > 0); img[g] = acc[g] / (cnt[g][:, None] if img.ndim == 3 else cnt[g]); cov |= g
         return img
 def load_img(name, part, res): 
+    if ':' in name: name, sub = name.split(':'); part = part.replace('body', sub)
     im = tga(name, part)
     return None if im is None else np.asarray(im.convert('RGBA' if part.startswith('opac') else 'RGB').resize((res, res), Image.LANCZOS), dtype=np.float32) / 255
 def blur(a, r): 

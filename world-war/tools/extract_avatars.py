@@ -66,7 +66,7 @@ def extract(root, name):
             if k == 'REye': E[v.index] = min(E[v.index], -g.weight)
     W /= np.maximum(W.sum(1, keepdims=True), 1e-6)
     mats = [m.name for m in me.materials]
-    kind = np.array([1 if 'head' in m else 2 if 'opacity' in m else 0 for m in mats])[tm]
+    kind = np.array([1 if 'head' in m else 2 if 'opacity' in m else 3 if 'keffiyeh' in m else 0 for m in mats])[tm]
     morphs = {}
     if me.shape_keys:
         kb = me.shape_keys.key_blocks

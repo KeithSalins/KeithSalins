@@ -6,4 +6,6 @@ if __name__ == '__main__':
     if len(ids) > 3:   # fan out across cores
         ps = [subprocess.Popen([sys.executable, __file__, out, *ids[i::4]]) for i in range(4)]; sys.exit(max(p.wait() for p in ps))
     if not os.path.exists(f'{out}/hair.webp'): strand_atlas(f'{out}/hair.webp')
-    for i in ids: ch, info = roster.F[i](); export(ch, i, out, info)
+    for i in ids:
+        try: ch, info = roster.F[i](); export(ch, i, out, info)
+        except Exception: import traceback; print('FAILED', i); traceback.print_exc()

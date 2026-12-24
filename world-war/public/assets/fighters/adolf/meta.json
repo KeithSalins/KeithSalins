@@ -1,0 +1,1 @@
+{"id": "adolf", "metrics": {"hipY": 0.8473, "hipW": 0.0884, "spine": 0.5536, "shoulderW": 0.2062, "neck": 0.1396, "head": 0.277, "upperArm": 0.2858, "foreArm": 0.2763, "thigh": 0.3671, "shin": 0.357, "ankle": 0.1251, "bulk": 0.85}, "secondary": [{"bones": ["tie_0", "tie_1", "tie_2", "tie_3"], "tip": [0.0, -0.0643, 0.0106], "stiff": 0.3, "kind": "tie"}], "height": 1.817}
