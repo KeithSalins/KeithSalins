@@ -19,7 +19,7 @@ export class Stage {
   constructor(readonly eng: Engine) {}
   async load(id: string): Promise<Arena> {
     if (this.arena?.id === id) return this.arena; this.want = id; const mk = await (LOAD[id] ?? LOAD.summit)(); this.clear(); const env = this.eng.scene.environment; const a = await mk(this.eng); if (this.want !== id && this.arena) { a.dispose(); return this.arena; }
-    if (env && env !== this.eng.scene.environment) env.dispose(); this.arena = a; this.eng.scene.add(a.group); this.eng.grade = { ...defaultGrade(), ...a.grade }; evictSurfaces(a.surfaces); return a;
+    if (env && env !== this.eng.scene.environment) (env.userData.target ?? env).dispose(); this.arena = a; this.eng.scene.add(a.group); this.eng.grade = { ...defaultGrade(), ...a.grade }; evictSurfaces(a.surfaces); return a;
   }
   clear() { this.arena?.dispose(); this.arena = null; this.eng.noReflect.length = 0; }
   update(t: number, dt: number, camX: number) { const a = this.arena; if (!a) return; a.floor.tR.value = this.eng.refl.texture; a.floor.uM.value.copy(this.eng.reflMatrix); a.floor.uRefl.value = this.eng.reflecting ? 1 : 0; a.update(t, dt, camX); }

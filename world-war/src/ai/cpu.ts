@@ -27,7 +27,7 @@ interface Seen { x: number; y: number; vy: number; state: string; move: Move | n
 
 /** Behaviour-driven opponent. Perceives through a delay line, picks a plan, and plays it out as button presses. */
 export class Cpu {
-  private mem: Seen[] = []; private plan: number[] = []; private think = 20; private guard = 0; private guardLow = false; private rng: Rng; private want = 0; private wantT = 0; private last: Seen | null = null; private judged = -1;
+  private mem: Seen[] = []; private plan: number[] = []; private think = 20; private guard = 0; private guardLow = false; private rng: Rng; private want = 0; private wantT = 0; private last: Seen | null = null; private judged = -1; private saving = true; private round = 0;
   private habits = { low: 0, over: 0, jump: 0, grab: 0, blocked: 0, n: 1 }; private lastState = ''; mode: 'fight' | 'stand' | 'crouch' | 'jump' | 'block' = 'fight';
   constructor(private w: World, private i: number, readonly diff: Difficulty, seed = 11) { this.rng = new Rng(seed); }
   get cfg() { return D[this.diff]; }
@@ -40,6 +40,7 @@ export class Cpu {
   tick(): number {
     const me = this.w.f[this.i], B = BTN, R = this.rng, c = this.cfg, st = STYLE[me.def.style];
     this.mem.push(this.see()); if (this.mem.length > c.react + 1) this.mem.shift(); const s = this.mem[0]; if (this.w.phase !== 'fight') { this.plan = []; return 0; }
+    if (this.round !== this.w.round) { this.round = this.w.round; this.saving = R.chance(0.7); } // most rounds it banks energy for the ultimate, some rounds it spends freely
     if (this.mode !== 'fight') return this.mode === 'crouch' ? B.D : this.mode === 'jump' ? (this.w.tick % 60 < 2 ? B.U : 0) : this.mode === 'block' ? B.BL | (s.move?.hits[0]?.level === 'low' || s.crouch ? B.D : 0) : 0;
     const dir = s.x > me.x ? 1 : -1, F = dir > 0 ? B.R : B.L, K = dir > 0 ? B.L : B.R, d = Math.abs(s.x - me.x);
     // learn habits from what it has seen
@@ -53,6 +54,7 @@ export class Cpu {
         this.judged = key; const lv = s.move?.hits[0]?.level ?? (s.proj.some((p) => p.low) ? 'low' : 'mid'), grabby = s.move?.hits[0]?.grab;
         if (grabby) { if (R.chance(c.block)) this.seq([B.U | K, 4]); }
         else if (s.proj.length && !s.move && R.chance(0.35 * c.block + st.jump)) this.seq([B.U | F, 4]);
+        else if (s.move && d < 1.3 && R.chance(st.counter * 0.5 * c.block)) this.seq([B.BL, 1], [B.BL | B.HP, 2], [B.BL, 4]);
         else if (R.chance(c.block)) { this.guard = 16 + Math.floor(R.next() * 12); const right = R.chance(0.55 + c.block * 0.45); this.guardLow = right ? lv === 'low' : lv !== 'low' && R.chance(0.5); this.plan = []; if (s.y > 0.2) this.guardLow = false; }
         else if (R.chance(st.counter * (0.5 + c.block)) && d < 1.3) this.seq([B.BL | B.HP, 2], [B.BL, 4]);
       }
@@ -61,7 +63,7 @@ export class Cpu {
     if (this.plan.length) return this.plan.shift()!;
     // confirm into follow-ups while an attack is connecting
     if (me.state === 'attack' && me.contact && me.contactT === 4 && R.chance(c.combo)) {
-      const air = this.w.f[1 - this.i].airborne; if (me.meter >= 300 && R.chance(0.6) && !air) { this.seq([B.UL, 2]); return this.plan.shift()!; }
+      const air = this.w.f[1 - this.i].airborne; if (me.meter >= 300 && R.chance(0.8) && !air) { this.seq([B.UL, 2]); return this.plan.shift()!; }
       if (me.move?.kind === 'light') this.seq([R.pick([B.HP, B.HK, me.move.id.startsWith('c') ? B.D | B.HP : B.LP]), 2]); else if (me.move?.kind === 'heavy') { const sp = this.closeSpecial(me); if (me.move.id !== 'uppercut' && sp >= 0) this.useSpecial(sp, me, F, K, R.chance(0.35)); } return this.plan.shift() ?? 0;
     }
     if (!me.actionable) return me.state === 'down' && R.chance(0.02) ? B.D : 0;
@@ -79,7 +81,7 @@ export class Cpu {
     return this.want > 0 ? F : this.want < 0 ? K : 0;
   }
   private closeSpecial(me: Fighter) { const ids = me.def.specials.map((m, i) => ({ m, i })).filter(({ m }) => !m.parry && !m.hits[0]?.grab && (m.hits.length > 0 || m.s < 18)); return ids.length ? this.rng.pick(ids).i : -1; }
-  private useSpecial(i: number, me: Fighter, F: number, K: number, ex: boolean) { const dir = [0, F, BTN.D, K][i]; this.seq([dir, 1], [dir | (ex && me.meter >= 100 ? BTN.EX : BTN.SP), 2], [0, 2]); }
+  private useSpecial(i: number, me: Fighter, F: number, K: number, ex: boolean) { ex &&= !this.saving || me.hp < 220; const dir = [0, F, BTN.D, K][i]; this.seq([dir, 1], [dir | (ex && me.meter >= 100 ? BTN.EX : BTN.SP), 2], [0, 2]); }
   private punish(d: number, F: number) {
     const me = this.w.f[this.i], B = BTN, R = this.rng; if (me.meter >= 300 && d < 1.8 && R.chance(this.cfg.combo * 0.7)) { this.seq([B.UL, 2]); return; }
     if (d > 1.15) { const i = me.def.specials.findIndex((m) => m.hits.length && (m.ev ?? []).some((e) => e.k === 'vel' && (e.vx ?? 0) > 4) && !m.parry); if (i >= 0 && d < 2) this.useSpecial(i, me, F, F === B.R ? B.L : B.R, me.meter > 200); else this.seq([F, 2], [0, 2], [F, 4], [0, 2], [B.HK, 2]); }
@@ -89,7 +91,7 @@ export class Cpu {
     const R = this.rng, B = BTN, c = this.cfg, st = STYLE[me.def.style], sp = me.def.specials; if (R.chance(st.patience * (1 - c.aggression) * 0.9)) return;
     const blocky = this.habits.blocked / (this.habits.n + 4) > 0.3 || s.blocking;
     if (d < 1.12) {
-      const x = R.next(); if (me.meter >= 300 && !blocky && R.chance(0.25 * c.combo)) { this.seq([B.UL, 2]); return; }
+      const x = R.next(); if (me.meter >= 300 && !blocky && R.chance(0.2 + 0.4 * c.combo)) { this.seq([B.UL, 2]); return; }
       if (x < st.grab * (blocky ? 1.8 : 1) && s.y === 0) { const g = sp.findIndex((m) => m.hits[0]?.grab); if (g >= 0 && R.chance(0.45)) this.useSpecial(g, me, F, K, me.meter > 220 && R.chance(0.4)); else this.seq([R.chance(0.3) ? K : 0, 1], [B.LP | B.LK, 2]); return; }
       if (R.chance(st.counter * 0.35)) { const k = sp.findIndex((m) => m.parry); if (k >= 0) { this.useSpecial(k, me, F, K, false); return; } }
       if (R.chance(c.special * 0.5)) { const k = this.closeSpecial(me); if (k >= 0) { this.useSpecial(k, me, F, K, me.meter >= 200 && R.chance(0.4)); return; } }

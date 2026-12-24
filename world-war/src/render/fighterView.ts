@@ -230,7 +230,7 @@ export class FighterView {
   boneOrder() { return this.order; }
   replace(b: string) { this.place(b); }
   parentOf(b: string) { return this.parent[b]; }
-  dispose() { this.materials.forEach((m) => m.dispose()); this.group.removeFromParent(); }
+  dispose() { this.materials.forEach((m) => m.dispose()); this.group.traverse((o: any) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); this.group.removeFromParent(); }
 }
 
 function cloneSkinned(src: THREE.Object3D) {

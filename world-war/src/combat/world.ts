@@ -42,7 +42,7 @@ export class World {
     this.tick++; const [a, b] = this.f; if (this.flash > 0) this.flash--;
     a.read(i0); b.read(i1);
     if (this.cine) { this.cineStep(); return; }
-    if (this.freeze > 0) { this.freeze--; const w = this.f[this.freezeWho]; if (w) { w.t += w.t < w.move!.s - 2 ? 1 : 0; w.animate(); } return; }
+    if (this.freeze > 0) { this.freeze--; const w = this.f[this.freezeWho], m = w?.move; if (m && m.kind === 'ultimate') { w.t += w.t < m.s - 2 ? 1 : 0; w.animate(); return; } this.freeze = 0; }
     if (this.hitstop > 0) { this.hitstop--; return; }
     if (this.slow > 0) this.slow--;
     const can = this.phase === 'fight';
@@ -163,7 +163,7 @@ export class World {
       if (p.dead || p.cd > 0 || (this.phase !== 'fight' && this.phase !== 'ko')) continue;
       const seg: Capsule = d.h ? { a: [p.x, p.y - d.h / 2, 0], b: [p.x, p.y + d.h / 2, 0], r, part: 'limb' } : { a: [p.x, p.y, 0], b: [p.x - p.vx * DT, p.y - p.vy * DT, 0], r, part: 'limb' };
       const at = overlap([seg], foe.hurt()); if (!at || foe.invul > 0 || !this.hittable(foe)) continue;
-      const m = foe.move; if (foe.state === 'attack' && m?.projInv && foe.t >= m.projInv[0] && foe.t < m.projInv[1]) { p.dead = true; this.emit({ k: 'armor', x: at[0], y: at[1], who: foe.idx }); foe.gain(12); continue; }
+      const m = foe.move; if (foe.state === 'attack' && m?.inv && foe.t >= m.inv[0] && foe.t < m.inv[1]) continue; if (foe.state === 'attack' && m?.projInv && foe.t >= m.projInv[0] && foe.t < m.projInv[1]) { p.dead = true; this.emit({ k: 'armor', x: at[0], y: at[1], who: foe.idx }); foe.gain(12); continue; }
       const dir = d.trap || d.target ? (foe.x >= own.x ? 1 : -1) : p.dir;
       this.resolve(own, foe, { limb: 'body', dmg: d.dmg * (p.ex ? 1.25 : 1), hs: d.hs ?? 22, bs: d.bs ?? 16, push: d.push ?? 2.4, react: d.react ?? 'heavy', vx: d.lvx ?? 2, vy: d.lvy ?? 4, level: d.level, w: 'special', fx: d.kind }, at, dir, 'special', d.kind);
       p.hits--; p.cd = d.gap ?? 8; if (p.hits <= 0) { if (d.ground) p.dead = d.kind !== 'cavalry'; else this.boom(p); if (d.kind === 'cavalry') p.cd = 999; }

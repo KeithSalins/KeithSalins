@@ -30,7 +30,10 @@ const ST: Record<string, PoseSpec> = {
   slapstick: { p: [0.0, -0.10, 0], pr: [48, -8, 0], c: [0, -2, 0], h: [0, 6, 0], L: [0.46, 1.52, -0.02], R: [0.20, 1.50, 0.30], Le: 70, Re: 80, lf: [0.20, 0, -0.10], rf: [-0.20, 0, 0.13], rp: -24, lp: -12 },
 };
 type In = Partial<FighterDef> & Pick<FighterDef, 'id' | 'first' | 'last' | 'title' | 'style' | 'blurb' | 'col' | 'col2' | 'stats' | 'specials' | 'ult' | 'normals' | 'quotes' | 'zones' | 'paletteNames'> & { st: string };
-const F = (d: In): FighterDef => ({ name: `${d.first} ${d.last}`.trim(), era: 'modern', idle: { rate: 0.42, bounce: 0, breath: 1, sway: 1 }, win: 'victory1', intro: 'victory2', ...ARCH[d.style], ...d, stance: { ...ST[d.st], ...d.stance } } as FighterDef);
+/** Measured by CPU round robins (about 1,000 matches a pass): scales damage dealt up and damage taken down by the same factor. */
+const TUNE: Record<string, number> = { naro: 1.197, don: 0.981, barry: 1.235, vlad: 0.864, kim: 0.993, xi: 0.954, manu: 1.123, volo: 1.075, bojo: 1.051, justin: 1.114, javi: 1.143, lula: 0.957, tayyip: 0.926, mo: 0.846, bibi: 1.077, angie: 0.927, churchill: 0.927, caesar: 0.953, cleo: 1.129, napoleon: 0.996, alexander: 0.929, genghis: 1.023, joan: 0.961, lincoln: 1.08, adolf: 1.273, establishment: 0.934 };
+const tuned = (f: FighterDef): FighterDef => { const t = TUNE[f.id] ?? 1; return { ...f, power: f.power * t, guard: f.guard / t }; };
+const F = (d: In): FighterDef => tuned({ name: `${d.first} ${d.last}`.trim(), era: 'modern', idle: { rate: 0.42, bounce: 0, breath: 1, sway: 1 }, win: 'victory1', intro: 'victory2', ...ARCH[d.style], ...d, stance: { ...ST[d.st], ...d.stance } } as FighterDef);
 const hx = (...h: string[]): [number, number, number][] => h.map((s) => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number]; });
 
 export const FIGHTERS: FighterDef[] = [

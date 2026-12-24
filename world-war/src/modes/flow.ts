@@ -1,5 +1,6 @@
 /** Mode logic: what leads to what. Screens only report choices; everything that follows is decided here. */
 import { DIFFS, Difficulty } from '../ai/cpu';
+import { Vector3 } from 'three';
 import type { App } from '../app';
 import type { FighterDef } from '../combat/types';
 import { ARENAS, BY_ID, FIGHTERS } from '../data/fighters';
@@ -10,22 +11,21 @@ import { Pick, SELECT_CAM, SelectOpts, arenaSelect, select, vsCard } from '../ui
 import type { Item } from '../ui/widgets';
 import type { MatchCfg, MatchResult } from './match';
 
-const V = async () => (await import('three')).Vector3;
 const rnd = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 const shuffle = <T>(l: T[]) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const cam = async (c: [number[], number[], number]) => { const T = await V(); return { p: new T(...(c[0] as [number, number, number])), l: new T(...(c[1] as [number, number, number])), fov: c[2] }; };
+const cam = (c: [number[], number[], number]) => ({ p: new Vector3(...c[0]), l: new Vector3(...c[1]), fov: c[2] });
 const MENU_CAM: [number[], number[], number] = [[-1.5, 1.25, 5.6], [-1.15, 1.22, 0], 31];
 
-export async function boot(app: App) { await app.go(title, { stage: 'summit', spots: menuSpots(), cam: await cam([[0, 1.2, 6.6], [0, 1.45, 0], 31]) }); app.sound.music('m_menu'); app.sound.ambience('rain'); }
+export async function boot(app: App) { await app.go(title, { stage: 'summit', spots: menuSpots(), cam: cam([[0, 1.2, 6.6], [0, 1.45, 0], 31]) }); app.sound.music('m_menu'); app.sound.ambience('rain'); }
 const menuSpots = () => [{ x: -0.35, z: 0.1, face: 1 as const, yaw: -0.55 }, { x: 1.3, z: -0.4, face: -1 as const, yaw: 0.35 }];
 function cast(app: App) { const a = app.lastP1(), l = FIGHTERS.filter((f) => f !== a && app.prog.isUnlocked(f.id)), fav = app.prog.data.starred.map((i) => BY_ID[i]).filter((f) => f && f !== a); const b = fav.length ? rnd(fav) : rnd(l); void app.show.set(0, a, app.prog.data.palettes[a.id] ?? 0); void app.show.set(1, b, 0); }
 export async function menu(app: App, fromTitle = false) {
-  app.sound.music('m_menu'); app.sound.ambience('rain'); if (fromTitle && app.scenery === 'summit') { const c = await cam(MENU_CAM); app.show.cam.p.copy(c.p); app.show.cam.l.copy(c.l); app.show.cam.fov = c.fov; app.replace(mainMenu); cast(app); return; }
-  await app.go(mainMenu, { stage: 'summit', spots: menuSpots(), cam: await cam(MENU_CAM), then: () => cast(app) });
+  app.sound.music('m_menu'); app.sound.ambience('rain'); if (fromTitle && app.scenery === 'summit') { const c = cam(MENU_CAM); app.show.cam.p.copy(c.p); app.show.cam.l.copy(c.l); app.show.cam.fov = c.fov; app.replace(mainMenu); cast(app); return; }
+  await app.go(mainMenu, { stage: 'summit', spots: menuSpots(), cam: cam(MENU_CAM), then: () => cast(app) });
 }
-async function pick(app: App, o: SelectOpts) { app.sound.music('m_select'); app.sound.ambience(''); await app.go(select(o), { stage: 'vault', spots: [{ x: -2.0, face: 1, yaw: -0.55 }, { x: 2.0, face: -1, yaw: 0.55 }], cam: await cam(SELECT_CAM) }); }
+async function pick(app: App, o: SelectOpts) { app.sound.music('m_select'); app.sound.ambience(''); await app.go(select(o), { stage: 'vault', spots: [{ x: -2.0, face: 1, yaw: -0.55 }, { x: 2.0, face: -1, yaw: 0.55 }], cam: cam(SELECT_CAM) }); }
 export const moveScreen = (id?: string) => moves(id);
-export async function collection(app: App) { app.sound.music('m_select'); app.sound.ambience(''); await app.go(collectionScreen({ back: () => void menu(app) }), { stage: 'vault', spots: [{ x: -2.35, face: 1, yaw: -0.95 }], cam: await cam([[-2.72, 1.12, 5.8], [-2.72, 0.98, 0], 27]) }); }
+export async function collection(app: App) { app.sound.music('m_select'); app.sound.ambience(''); await app.go(collectionScreen({ back: () => void menu(app) }), { stage: 'vault', spots: [{ x: -2.35, face: 1, yaw: -0.95 }], cam: cam([[-2.72, 1.12, 5.8], [-2.72, 0.98, 0], 27]) }); }
 
 /** Card, load, fight. */
 async function start(app: App, cfg: MatchCfg, sub: string, o: { end: (r: MatchResult) => void; quit?: () => void; select?: () => void }) {
@@ -44,7 +44,7 @@ function finish(app: App, cfg: MatchCfg, r: MatchResult, o: { head: string; sub?
   const after = (f: () => void) => () => { if (got.length) void reveal(app, got.splice(0), f); else f(); }; app.push(results(cfg, r, { ...o, items: o.items(after) }));
 }
 async function reveal(app: App, ids: string[], then: () => void): Promise<void> {
-  const id = ids.shift(); if (!id) return then(); const f = BY_ID[id]; app.sound.music(''); await app.go(unlock(f, () => void reveal(app, ids, then)), { stage: 'vault', spots: [{ x: -2.35, face: 1, yaw: -0.9 }], cam: await cam([[-2.35, 1.5, 7.4], [-2.35, 1.0, 0], 30]), then: () => { app.sound.play('charge'); void app.show.set(0, f, 0, { locked: true }); } });
+  const id = ids.shift(); if (!id) return then(); const f = BY_ID[id]; app.sound.music(''); await app.go(unlock(f, () => void reveal(app, ids, then)), { stage: 'vault', spots: [{ x: -2.35, face: 1, yaw: -0.9 }], cam: cam([[-2.35, 1.5, 7.4], [-2.35, 1.0, 0], 30]), then: () => { app.sound.play('charge'); void app.show.set(0, f, 0, { locked: true }); } });
 }
 
 export function versusCpu(app: App) {
@@ -68,7 +68,7 @@ export function bracket(me: FighterDef, next: FighterDef | null): FighterDef[] {
 export function arcade(app: App) {
   const next = app.prog.next, rival = next ?? BY_ID.caesar; void pick(app, { title: 'Arcade', sub: 'Eight matches. No recounts.', sides: 'solo', rival, rivalText: 'Your final opponent', back: () => void menu(app), done: ([p]) => {
     const foes = bracket(p.def, rival), halls = shuffle(ARENAS.map((a) => a.id)), diff = app.prog.data.settings.difficulty, sum = { n: 0 };
-    const rung = (at: number) => { app.sound.music('m_select'); app.replace(ladder(p.def, foes, at, { back: () => void menu(app), go: () => fight(at) })); }; const back = async (at: number) => { await app.go(() => ({ el: document.createElement('div'), nav: () => {} }), { stage: 'vault', spots: [{ x: -2, face: 1 }], cam: await cam(SELECT_CAM) }); rung(at); };
+    const rung = (at: number) => { app.sound.music('m_select'); app.replace(ladder(p.def, foes, at, { back: () => void menu(app), go: () => fight(at) })); }; const back = async (at: number) => { await app.go(() => ({ el: document.createElement('div'), nav: () => {} }), { stage: 'vault', spots: [{ x: -2, face: 1 }], cam: cam(SELECT_CAM) }); rung(at); };
     const fight = (at: number) => {
       const boss = at === 7, foe = foes[at], cfg: MatchCfg = { mode: 'arcade', defs: [p.def, foe], pals: [p.pal, foe === p.def ? 1 : 0], cpu: LADDER[diff][at], boss, arena: boss ? (['caesar', 'cleo', 'alexander'].includes(foe.id) ? 'colosseum' : 'battlefield') : halls[at % 6], music: boss ? 'm_boss' : undefined, labels: ['Player 1', boss ? 'Final boss' : `Opponent ${at + 1} of 8`] };
       const o = { end: (r: MatchResult) => { sum.n += r.seconds; const won = r.winner === 0, clear = won && boss; if (clear) { app.prog.arcadeClear(p.def.id, diff); app.sound.say('champion'); } let gone = false; const give = () => { if (!gone) { gone = true; app.sound.say('gameover'); void menu(app); } };

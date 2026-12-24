@@ -55,3 +55,4 @@ kbd { font: 500 1.5rem/1 'Oswald', sans-serif; display: inline-flex; align-items
 @media (prefers-reduced-motion: reduce) { .press, .cell::after { animation: none !important; } }
 .coll .tag, .faces .tag, .rung .tag { display: none !important; } .who::before { content: ''; position: absolute; inset: -3rem -5rem -4rem; z-index: -1; background: radial-gradient(ellipse at 50% 60%, #050203cc 30%, #05020300 72%); } .bio .who::before { display: none; } .item small { padding-left: 2.4rem; }
 .vs .half img { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); } .vs .safe::before { content: ''; position: absolute; inset: 50% -20rem -10rem; background: linear-gradient(0deg, #050203f0 10%, #05020300); }
+.screen.solid { opacity: 1; transition: none; }

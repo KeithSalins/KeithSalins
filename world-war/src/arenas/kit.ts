@@ -89,7 +89,7 @@ export function sky(o: SkyOpts): THREE.Mesh {
 /** Pre-filter the sky plus warm and cool cards into an environment map. */
 export function envFrom(eng: Engine, s: THREE.Mesh, cards: { p: P3; s: [number, number]; c: string; i: number }[] = []) {
   const sc = new THREE.Scene(), par = s.parent; sc.add(s); for (const c of cards) { const m = new THREE.Mesh(new THREE.PlaneGeometry(...c.s), new THREE.MeshBasicMaterial({ color: new THREE.Color(c.c).multiplyScalar(c.i), side: THREE.DoubleSide })); m.position.set(...c.p); m.lookAt(0, 1, 0); sc.add(m); }
-  const pm = new THREE.PMREMGenerator(eng.gl), t = pm.fromScene(sc, 0.02, 0.1, 1000); pm.dispose(); if (par) par.add(s); else sc.remove(s); return t;
+  const pm = new THREE.PMREMGenerator(eng.gl), t = pm.fromScene(sc, 0.02, 0.1, 1000); pm.dispose(); if (par) par.add(s); else sc.remove(s); t.texture.userData.target = t; sc.traverse((o: any) => { if (o !== s && o.isMesh && !s.children.includes(o)) { o.geometry.dispose(); o.material.dispose(); } }); return t;
 }
 
 // ------------------------------------------------------------------------------------------------ animated dressing
@@ -155,7 +155,7 @@ export function lights(k: Kit, o: LightRig) {
   const d = V(...o.keyDir).normalize(); k.ticks.push((_t, _d, x) => { key.target.position.set(x, 0.9, 0); key.position.copy(key.target.position).addScaledVector(d, 24); }); return { key, rim, hemi: h };
 }
 export function finish(k: Kit, a: Omit<Arena, 'group' | 'update' | 'dispose' | 'surfaces'>): Arena {
-  return { ...a, group: k.group, surfaces: [...k.surfaces], update: (t, dt, x) => { for (const f of k.ticks) f(t, dt, x); a.floor.uTime.value = t; }, dispose: () => { k.group.traverse((o: any) => { o.geometry?.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((q: THREE.Material) => q.dispose()); if (o.isLight) o.shadow?.map?.dispose(); }); k.group.removeFromParent(); } };
+  return { ...a, group: k.group, surfaces: [...k.surfaces], update: (t, dt, x) => { for (const f of k.ticks) f(t, dt, x); a.floor.uTime.value = t; }, dispose: () => { k.group.traverse((o: any) => { o.geometry?.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((q: any) => { for (const v of [q.map, q.alphaMap, ...Object.values(q.uniforms ?? {}).map((u: any) => u?.value)]) if (v?.isCanvasTexture || v?.isDataTexture) v.dispose(); q.dispose(); }); o.skeleton?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.shadow?.map?.dispose(); }); k.group.removeFromParent(); } };
 }
 
 // ------------------------------------------------------------------------------------------------ larger set pieces
