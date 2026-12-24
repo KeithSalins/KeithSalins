@@ -1,0 +1,24 @@
+{
+  "name": "world-war",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "World War: The Ultimate Political Showdown. A satirical 2.5D browser fighting game.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
