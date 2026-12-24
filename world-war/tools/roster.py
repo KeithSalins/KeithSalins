@@ -66,7 +66,7 @@ def volo():
     ch = Char('Male_Adult_09', 'Male_Adult_20'); ch.reshape(**prop(ShoulderW=1.18, UpperArm=(.98, 1.34, 1.34), Forearm=(1, 1.26, 1.26), Spine2=(1, 1.18, 1.18), Neck=(.84, 1.34, 1.28), Thigh=(.97, 1.12, 1.12), Calf=(.97, 1.1, 1.1)))
     ch.sculpt([('jaw', .055, (1.05, 1, 1), (.004, 0, 0)), ('nose', .026, (1.05, 1, 1.06), (0, 0, .003)), ('eye', .028, (.98, .86, 1), (0, 0, -.001)), ('brow', .04, (1.05, 1, 1), (0, -.003, .004)), ('mouth', .028, (.95, .95, 1), (0, 0, .001))])
     drop_hair(ch); paint_head(ch, '#cf9d78', scalp='color', hair='#4a3a30', brow='#2c2019', age=1.4, beard='Male_Adult_05', beard_color='#4a3a2e', stubble=.35, eye='#6a5a3a')
-    split(ch, '#cf9d78', extra={'skin': lambda c: c['warm'] & ~c['low']}, over=dark_shoes(.35)); hair(ch, auto_line(ch, 10, -10), lambda az, el: .006 + .008 * np.clip(np.sin(el), 0, 1), 'fwd', '#2e221b', cards=600, length=.022, lift=.35, width=.014, seed=3)
+    split(ch, '#cf9d78', plain='A', extra={'skin': lambda c: c['warm'] & ~c['low']}, over=dark_shoes(.35)); hair(ch, auto_line(ch, 10, -10), lambda az, el: .006 + .008 * np.clip(np.sin(el), 0, 1), 'fwd', '#2e221b', cards=600, length=.022, lift=.35, width=.014, seed=3)
     belt_at(ch, ch.bpos[ch.bi['Pelvis']][1] + .05, .02, 'leather|#2a2119|.5|0', 'metal|#8a8d92|.35|1'); return ch, dict(bulk=1.0)
 
 @fighter

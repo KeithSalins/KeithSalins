@@ -45,7 +45,7 @@ def load_cache(n): return np.load(f'{CACHE}/{n}.npz')
 def default_beard(P, F, up, front):
     m = F['MBottomLip']; ax = np.abs(P[..., 0]); line = np.interp(ax, [0, .03, .06, .08], [m[1] + .018, m[1] + .010, m[1] + .03, m[1] + .075]); k = sstep(.006, -.006, P[..., 1] - line) * sstep(m[1] - .085, m[1] - .06, P[..., 1]); lip = np.linalg.norm((P - (F['MUpperLip'] + m) / 2)[..., :2] / np.array([.026, .010]), axis=-1); return k * sstep(.9, 1.2, lip) * (P[..., 2] > F['LMasseter'][2] - .06)
 
-def paint_body(ch, zones, skin=None, res=1024, over=None, rough=None, nstr=1.3, half=0, fill=0.):
+def paint_body(ch, zones, skin=None, res=1024, over=None, rough=None, nstr=1.3, half=0, fill=0., plain=''):
     """zones: dict name in A/B/C -> mask fn(ctx). Zones become dyeable at runtime."""
     n = ch.body_srcs[half]; C = load_img(n, 'body_color', res); N = load_img(n, 'body_normal', res); S = lum(load_img(n, 'body_specular', res)); p = ch.parts['body']; multi = len(ch.body_srcs) > 1; fuv = p.uv; fm = np.ones(len(p.f), bool)
     if multi: fm = (p.uv[..., 0].mean(1) >= .5) == bool(half); fuv = p.uv * [2, 1] - [half, 0]
@@ -64,7 +64,7 @@ def paint_body(ch, zones, skin=None, res=1024, over=None, rough=None, nstr=1.3, 
         if z not in zones: continue
         m = zones[z](ctx) & U.cov & ~ctx['skin']
         if not m.any(): print('  empty zone', z, ch.body_src); continue
-        md = np.median(L[m]); det = blur(L, 1.0) / max(md, .02); det = .5 * np.clip(1 + (det - 1) * (.55 if md < .15 else .9), .35, 1.75); mm = m.astype(np.float32); out = out * (1 - mm[..., None]) + det[..., None] * mm[..., None]; Z[..., i] = mm
+        md = np.median(L[m]); det = blur(L, 1.0) / max(md, .02); det = .5 * np.clip(1 + (det - 1) * (.55 if md < .15 else .9), .35, 1.75); det = np.clip(.5 + (blur(N[..., 1], 1.2) - .5) * .7 + (blur(N[..., 0], 1.2) - .5) * .3, .3, .7) if z in plain else det; mm = m.astype(np.float32); out = out * (1 - mm[..., None]) + det[..., None] * mm[..., None]; Z[..., i] = mm
     if over: out, N, S, Z = over(out, N, S, Z, ctx)
     nn = N * 2 - 1; nn[..., :2] *= nstr; N = norm(nn) * .5 + .5; N[~U.cov] = [.5, .5, 1]
     fab = blur((U.cov & ~ctx['skin'] & ~ctx['foot']).astype(float), 1); r = np.where(ctx['skin'], .62 - S * .35, .92 - S * .3); r = np.where(ctx['foot'], .38 - S * .2, r)

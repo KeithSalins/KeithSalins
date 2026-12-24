@@ -11,6 +11,7 @@ const LOAD: Record<string, () => Promise<(e: Engine) => Promise<Arena>>> = {
   frozen: () => import('../arenas/frozen').then((m) => m.frozen),
   colosseum: () => import('../arenas/colosseum').then((m) => m.colosseum),
   battlefield: () => import('../arenas/battlefield').then((m) => m.battlefield),
+  vault: () => import('../arenas/vault').then((m) => m.vault),
 };
 /** Loads one arena at a time and releases the last one completely. */
 export class Stage {
