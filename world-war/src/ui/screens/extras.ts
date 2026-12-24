@@ -23,8 +23,8 @@ export function ladder(me: FighterDef, foes: FighterDef[], at: number, o: { go: 
 }
 export function unlock(f: FighterDef, done: () => void) {
   return (app: App): Screen => {
-    let t = 0, open = false, end = false; const n = h('div.n', h('b.metal', f.name), h('span', `${f.style}. ${f.title}. Unlocked at ${f.unlock} wins.`)), fl = h('div.flash'), tip = foot([['Enter', 'Continue', () => next()]], true); tip.style.opacity = '0'; const reveal = () => { if (open) return; open = true; void app.show.set(0, f, 0); bump(fl, 'go'); on(n, 'on', true); app.sound.play('unlock'); app.sound.say('unlock'); app.show.pose(0, f.win, 0); app.show.look([-2.35, 1.2, 5.2], [-2.35, 0.86, 0], 30); setTimeout(() => { tip.style.opacity = '1'; }, 900); };
-    const next = () => { if (!open) return reveal(); if (end || t < 2.9) return; end = true; app.cue.ok(); done(); };
+    let t = 0, open = false, end = false, at = 0; const n = h('div.n', h('b.metal', f.name), h('span', `${f.style}. ${f.title}. Unlocked at ${f.unlock} wins.`)), fl = h('div.flash'), tip = foot([['Enter', 'Continue', () => next()]], true); tip.style.opacity = '0'; const reveal = () => { if (open) return; open = true; at = performance.now(); void app.show.set(0, f, 0); bump(fl, 'go'); on(n, 'on', true); app.sound.play('unlock'); app.sound.say('unlock'); app.show.pose(0, f.win, 0); app.show.look([-2.35, 1.2, 5.2], [-2.35, 0.86, 0], 30); setTimeout(() => { tip.style.opacity = '1'; }, 900); };
+    const next = () => { if (!open) return reveal(); if (end || performance.now() - at < 700) return; end = true; app.cue.ok(); done(); };
     return { el: h('div', { onclick: () => next() }, h('div.unl', h('div.t', f.era === 'secret' ? 'SECRET CHALLENGER' : 'NEW CHALLENGER'), n), fl, tip), nav: (q) => { if (q.key === 'ok' || q.key === 'back') next(); }, tick: (dt) => { t += dt; if (t > 2.2) reveal(); } };
   };
 }

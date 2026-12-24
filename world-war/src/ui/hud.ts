@@ -42,7 +42,7 @@ export class Hud {
   }
   /** Training readouts: every change of input, how many frames it was held, and move data. */
   input(m: number, name: (b: number) => string) {
-    if (m === this.histLast) { this.histN++; const f = this.hist.firstElementChild?.firstElementChild; if (f && this.histN < 1000) f.textContent = String(this.histN); return; } this.histLast = m; this.histN = 1; const dir = [[BTN.U, '↑'], [BTN.D, '↓'], [BTN.L, '←'], [BTN.R, '→']].filter(([b]) => m & (b as number)).map(([, s]) => s).join(''), act = [BTN.LP, BTN.HP, BTN.LK, BTN.HK, BTN.BL, BTN.SP, BTN.UL, BTN.EX].filter((b) => m & b).map(name).join(' + '); this.hist.prepend(h('div', h('i', '1'), h('b', dir || (act ? '' : '•')), h('b.a', act))); while (this.hist.children.length > 13) this.hist.lastElementChild!.remove();
+    if (m === this.histLast) { this.histN++; const f = this.hist.firstElementChild?.firstElementChild; if (f && this.histN < 1000) f.textContent = String(this.histN); return; } this.histLast = m; this.histN = 1; const dir = [[BTN.U, '↑'], [BTN.D, '↓'], [BTN.L, '←'], [BTN.R, '→']].filter(([b]) => m & (b as number)).map(([, s]) => s).join(''), act = [BTN.LP, BTN.HP, BTN.LK, BTN.HK, BTN.BL, BTN.SP, BTN.UL, BTN.EX].filter((b) => m & b).map(name).join(' + '); this.hist.prepend(h('div', h('i', '1'), h('b', dir || (act ? '' : '•')), h('b.a', act))); while (this.hist.children.length > 9) this.hist.lastElementChild!.remove();
   }
   frames(rows: [string, string][]) { const t = rows.map((r) => r.join('')).join(); if (this.data.dataset.t === t) return; this.data.dataset.t = t; this.data.replaceChildren(...rows.flatMap(([a, b]) => [h('span', a), h('b', b)])); }
 }
