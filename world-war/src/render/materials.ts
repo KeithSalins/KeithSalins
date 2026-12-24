@@ -112,7 +112,7 @@ export function fighterMaterial(u: FighterUniforms, o: MatOpts): THREE.MeshStand
           #ifdef F_SKIN
             // cheap diffusion: warm light bleeds past the terminator, strongest where the surface is thin
             float band = smoothstep(-0.55, 0.08, ndl) * (1.0 - smoothstep(0.02, 0.55, ndl));
-            reflectedLight.directDiffuse += gAlbedo * Lc * vec3(0.55, 0.13, 0.06) * band * 0.32 * (1.0 - gFabric) * mix(0.5, 1.0, gAO);
+            reflectedLight.directDiffuse += gAlbedo * Lc * vec3(0.55, 0.13, 0.06) * band * 0.2 * (1.0 - gFabric) * mix(0.5, 1.0, gAO);
           #endif
           #if defined(F_SKIN) || defined(F_SHEEN)
             reflectedLight.directSpecular += Lc * (gAlbedo * 0.55 + 0.035) * fr * saturate(ndl * 0.7 + 0.45) * 0.55 * gFabric;
