@@ -90,7 +90,7 @@ export class World {
         }
         this.phase = 'roundEnd'; this.pt = 0; const w = this.f[this.winner], l = this.f[1 - this.winner]; this.wins[this.winner]++; this.history.push({ winner: this.winner, how: this.lastHow, hp: w.hp });
         if (w.state !== 'win') { w.vx = 0; w.cineClip = w.def.win; w.set('win', 0, 14); } if (l.hp > 0) { l.vx = 0; l.set('lose', 0, 12); }
-        this.emit({ k: 'roundEnd', winner: this.winner, how: this.lastHow }); this.emit({ k: 'announce', text: this.lastHow === 'perfect' ? 'PERFECT' : `${w.def.last} WINS`, sub: this.lastHow === 'time' ? 'By decision' : undefined, id: this.lastHow === 'perfect' ? 'perfect' : 'win' });
+        this.emit({ k: 'roundEnd', winner: this.winner, how: this.lastHow }); this.emit({ k: 'announce', text: this.lastHow === 'perfect' ? 'PERFECT' : `${w.def.call ?? w.def.last} WINS`, sub: this.lastHow === 'time' ? 'By decision' : undefined, id: this.lastHow === 'perfect' ? 'perfect' : 'win' });
         break;
       }
       case 'roundEnd': if (this.pt > 170) {

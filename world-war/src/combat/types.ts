@@ -68,7 +68,8 @@ export interface FighterDef {
   normals: { lp: string; hp: string; lk: string; hk: string; throwF: ThrowId; throwB: ThrowId };
   specials: Move[]; ult: Ultimate;
   zones: [number, number, number][]; paletteNames: string[];
-  win: string; intro: string; lose: string; quotes: { intro: string; win: string; lose: string };
+  /** What the announcer calls them when the last name alone reads wrong. */
+  call?: string; win: string; intro: string; lose: string; quotes: { intro: string; win: string; lose: string };
 }
 
 export type SimEvent =

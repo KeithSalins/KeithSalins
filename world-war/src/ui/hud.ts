@@ -26,7 +26,7 @@ export class Hud {
       case 'move': if (e.kind === 'special') this.note(e.who, (e.ex ? '★ ' : '') + e.name, hex(e.col)); break;
       case 'super': this.sup.replaceChildren(h('b.metal', e.name.toUpperCase()), h('span', e.line)); bump(this.sup, 'go'); break;
       case 'line': if (this.subtitles) { this.line.textContent = e.text; bump(this.line, 'go'); } break; case 'beat': if (e.line && this.subtitles) { this.line.textContent = e.line; bump(this.line, 'go'); } break;
-      case 'announce': { const n = ++this.annQ; const ko = e.id === 'ko', d = ko ? 1.5 : e.id === 'fight' ? 0.75 : e.id === 'win' || e.id === 'perfect' ? 2.4 : 1.15; this.ann.replaceChildren(h('b.metal', e.text), e.sub ? h('span', e.sub) : ''); on(this.ann, 'ko', ko); css(this.ann, '--d', d + 's'); bump(this.ann, 'go'); void n; break; }
+      case 'announce': { const n = ++this.annQ; const ko = e.id === 'ko', d = ko ? 1.5 : e.id === 'fight' ? 0.75 : e.id === 'win' || e.id === 'perfect' ? 2.4 : 1.15; this.ann.replaceChildren(h('b.metal', e.text), e.sub ? h('span', e.sub) : ''); on(this.ann, 'ko', ko); on(this.ann, 'low', e.id === 'win' || e.id === 'perfect'); css(this.ann, '--d', d + 's'); bump(this.ann, 'go'); void n; break; }
       case 'roundEnd': this.wins(w); break;
     }
   }
