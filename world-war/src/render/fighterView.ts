@@ -18,13 +18,22 @@ export async function loadTex(url: string, srgb = true): Promise<THREE.Texture> 
   const t = await texLoader.loadAsync(url);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; return t;
 }
+/** `npm run build:embedded` ships models as text glTF, for hosts that refuse .glb files. */
+const EMBEDDED = import.meta.env?.MODE === 'embedded';
+async function loadEmbedded(url: string) {
+  const res = await fetch(url); if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const json = await res.json(), text = atob(json.buffers[0].uri.split(',')[1]), bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  const blob = URL.createObjectURL(new Blob([bytes])); json.buffers[0].uri = blob;
+  try { return await loader.parseAsync(json, ''); } finally { URL.revokeObjectURL(blob); }
+}
 const assetCache = new Map<string, Promise<FighterAsset>>();
 export function loadFighter(id: string): Promise<FighterAsset> {
   let p = assetCache.get(id);
   if (!p) {
     p = (async () => {
       const b = `${ASSETS}fighters/${id}/`;
-      const gltf: any = await loader.loadAsync(`${b}model.glb`);
+      const gltf: any = EMBEDDED ? await loadEmbedded(`${b}model.json`) : await loader.loadAsync(`${b}model.glb`);
       const extras = gltf.parser.json.extras, names = ['body_color', 'body_normal', 'body_orm', 'body_zone', 'head_color', 'head_normal', 'head_orm'];
       if (gltf.parser.json.materials.some((m: any) => m.name === 'opac')) names.push('opac');
       const tex: Record<string, THREE.Texture> = {};

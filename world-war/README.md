@@ -19,6 +19,9 @@ npm run build
 npm run preview
 ```
 
+Some hosts refuse `.glb` files. For those, `npm run build:embedded` writes `dist-embedded/`, the same game with the
+models stored as text glTF (`.json`).
+
 `dist/` is static. Put it on any web host; it works from a subfolder. It has to be served over HTTP, so opening `index.html` from disk will not work.
 
 A current Chrome, Edge, Firefox or Safari with hardware acceleration is required.
